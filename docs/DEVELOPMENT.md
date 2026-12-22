@@ -64,28 +64,22 @@ docker run --rm -p 8090:8090 -p 8091:8091 -v "$PWD:/repo:ro" python:3.12-slim py
 
 ## The video
 
-The app picks one of three routes. **Settings** shows which one it is using, and lets you force one (Automatic,
+The app picks one of two routes. **Settings** shows which one it is using, and lets you force one (Automatic,
 Plain video or WebRTC).
 
-- **Neko page in an iframe,** as StreamISO's `docs/API.md` describes, on engines that can run that page.
-- **Built-in client** (a WebSocket, `RTCPeerConnection` and a `<video>`) on older engines. The current Neko page uses syntax
-  (`?.`, `??`, `||=`) that engines before Chromium 85 cannot parse.
+- **Stream page in an iframe:** the page of [StreamISO's player](https://github.com/getstreamiso/streamiso-player), as
+  StreamISO's `docs/API.md` describes. It is plain ES5 and makes the WebRTC connection itself: the browser sends its
+  offer to the player (`POST /api/webrtc/offer`) and connects again if the connection drops. It needs H.264.
 - **Plain video** (HLS in a `<video>`, played by the TV's own player) where WebRTC cannot work: no `RTCPeerConnection`,
-  or an engine before Chrome 48, the first with DTLS 1.2, which Neko requires. webOS 3 runs apps on Chrome 38, whose
-  WebRTC fails with "unsupported protocol version". The app asks the server with `POST /api/stream/hls`, which starts
-  Neko's broadcast and stops it once the TV stops fetching it. The picture arrives about 5 seconds late, because the
+  or an engine before Chrome 48, the first with DTLS 1.2. webOS 3 runs apps on Chrome 38, whose WebRTC failed against
+  the earlier player with "unsupported protocol version". The app asks the server with `POST /api/stream/hls`, which
+  starts the player's HLS output and stops it once the TV stops fetching it. The picture arrives about 5 seconds late, because the
   TV's player keeps about 2.5 seconds of buffer and cannot be told to keep less, so DVD menus answer slowly. Playing
   faster to catch up broke that player, and one continuous MPEG-TS stream stalled: HLS was the steadiest.
 
-The built-in client reads Neko's login answer. A 2020 Samsung TV read it without any setting on the server, but a desktop browser
-needs CORS on Neko. Without the answer the client falls back to Neko's older socket, which connected less reliably in
-testing. If you need it, in the `neko` service of StreamISO's `docker-compose.yml`:
-
-```yaml
-NEKO_SERVER_CORS: "null"
-```
-
-StreamISO pins `NEKO_IMAGE` to a tested Neko release, which matters here: the built-in client depends on Neko's protocol.
+Until StreamISO 0.7 the player was [Neko](https://github.com/m1k1o/neko), whose page older engines could not parse, so
+the app had a client of its own for Neko's protocol. The current player does not speak that protocol, and the client
+was removed.
 
 The focus stays in the app, which takes it back whenever the stream's page asks for it. DVD menu moves go to `POST /api/player/cmd`.
 
@@ -94,8 +88,9 @@ The focus stays in the app, which takes it back whenever the stream's page asks 
 **Tested in a headless Chrome (GitHub Actions), against the simulated server:** focus movement, the rule for each key, the opening order
 (`resume_apply`, then `start`), the errors and the first launch, the second address, the API key and reconnecting a stream that stops.
 
-**Tested against a real Neko, from a PC, with the same code in the Samsung app:** both video routes connect and deliver
-the picture.
+**Tested against the real player, in Chromium 69 with H.264** (Electron 4, on a PC, with the same stream page and the
+same iframe code as the Samsung app): the page connects, says `video-ready` and `audio-state` within 2 seconds, and
+after `play` shows a DVD at 854x480 with sound. The plain video has not been tried with the current player on a TV.
 
 **Not tested, because it needs a TV.** Check these on one:
 

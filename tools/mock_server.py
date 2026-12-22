@@ -2,7 +2,7 @@
 """A stand-in for a StreamISO server, for working on the app without the real one or the TV.
 
 Standard library only. Port 8090 answers like the catalog and also serves app/ and tests/. Port 8091 stands in
-for the Neko stream, on a different origin as the real one is. Every title and cover here is invented.
+for the player's stream page, on a different origin as the real one is. Every title and cover here is invented.
 
     python tools/mock_server.py
     docker run --rm -p 8090:8090 -p 8091:8091 -v "$PWD:/repo:ro" python:3.12-slim python /repo/tools/mock_server.py

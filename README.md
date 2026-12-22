@@ -4,11 +4,11 @@
 
 # StreamISO for LG TV
 
-An LG TV (webOS) app for [StreamISO](https://github.com/rubinhos/streamiso), the self-hosted library that plays your
+An LG TV (webOS) app for [StreamISO](https://github.com/getstreamiso/streamiso), the self-hosted library that plays your
 DVD images and audio CD images with their real menus. It has its own screens and controls, made for the remote. You need a
-running StreamISO server. To learn more about StreamISO itself, see [its repository](https://github.com/rubinhos/streamiso).
+running StreamISO server. To learn more about StreamISO itself, see [its repository](https://github.com/getstreamiso/streamiso).
 
-It is a port of [StreamISO for Samsung TV](https://github.com/rubinhos/streamiso-tizen), with the same screens and keys.
+It is a port of [StreamISO for Samsung TV](https://github.com/getstreamiso/streamiso-tizen), with the same screens and keys.
 
 > **Vibe coded:** written with an AI assistant ([Claude](https://claude.ai)) and tested by the author.
 > **Early prototype:** tried on one TV, a 24TL520S (webOS 3.x), which plays discs with the plain video.
@@ -24,11 +24,14 @@ what the TV's engine can do, not by the model:
 
 | webOS | Model years | Engine | Video route | Status |
 |---|---|---|---|---|
-| 3.x | 2016–2017, and LG's monitor TVs such as the 24TL520S | Chrome 38 | Plain video (HLS), about 5 s late | Tested. Its WebRTC has only DTLS 1.0, and Neko needs DTLS 1.2 |
-| 4.x | 2018–2019 | Chromium 53 | Built-in client | Not tested |
-| 5.x | 2020 | Chromium 68 | Built-in client | Not tested |
-| 6.x | 2021 | Chromium 79 | Built-in client | Not tested |
-| 22 and later | 2022 on | Chromium 87+ | Neko page in an iframe | Not tested |
+| 3.x | 2016–2017, and LG's monitor TVs such as the 24TL520S | Chrome 38 | Plain video (HLS), about 5 s late | Tested with the earlier player (Neko), whose DTLS 1.2 this WebRTC (DTLS 1.0 only) could not reach; not yet with the current one |
+| 4.x | 2018–2019 | Chromium 53 | Stream page in an iframe, or plain video if the engine has no `RTCPeerConnection` | Not tested |
+| 5.x | 2020 | Chromium 68 | Stream page in an iframe | Not tested |
+| 6.x | 2021 | Chromium 79 | Stream page in an iframe | Not tested |
+| 22 and later | 2022 on | Chromium 87+ | Stream page in an iframe | Not tested |
+
+The stream page of StreamISO's player is plain ES5 and played a DVD in Chromium 69 with H.264 on a PC, close to the
+engine of webOS 5.
 
 **Settings → General → About this TV** shows the webOS version. Some TVs from other brands also run webOS ("webOS Hub");
 they may not offer the Developer Mode app.
@@ -36,8 +39,8 @@ they may not offer the Developer Mode app.
 ## Installing
 
 The `.ipk` package is built by GitHub Actions. Download it from
-[Releases](https://github.com/rubinhos/streamiso-webos/releases), or from the artifacts of the latest
-[Build](https://github.com/rubinhos/streamiso-webos/actions/workflows/build.yml) run.
+[Releases](https://github.com/getstreamiso/streamiso-webos/releases), or from the artifacts of the latest
+[Build](https://github.com/getstreamiso/streamiso-webos/actions/workflows/build.yml) run.
 
 To put it on the TV you need a PC on the same network as the TV, with one of these:
 
@@ -111,7 +114,7 @@ reopening the disc. If it keeps stopping, it says so and offers to try again.
 
 StreamISO has no login, so do not open its ports on your router. To reach the server from another place, use
 [Tailscale](https://tailscale.com), a private VPN between your own devices, set up on the server as the
-[StreamISO README](https://github.com/rubinhos/streamiso#watching-from-another-network-tailscale) describes (Tailscale
+[StreamISO README](https://github.com/getstreamiso/streamiso#watching-from-another-network-tailscale) describes (Tailscale
 on the server, and its Tailscale IP added to `SERVER_IP`).
 
 LG TVs have no Tailscale app, so a TV can only use it through a device on its own network that does: a router with
