@@ -7,7 +7,7 @@
   var editing = null;  // the field being typed in
   var choice = "auto";
 
-  var ROUTES = { iframe: "WebRTC, Neko page in an iframe", client: "WebRTC, built-in Neko client", plain: "plain video (HLS)", none: "none" };
+  var ROUTES = { iframe: "WebRTC, stream page in an iframe", plain: "plain video (HLS)", none: "none" };
   var PREFERENCES = ["auto", "plain", "webrtc"];
   var PREFERENCE_NAMES = { auto: "Automatic", plain: "Plain video", webrtc: "WebRTC" };
   var CHOICE_NAMES = { auto: "Automatic", first: "Address", second: "Second address" };
