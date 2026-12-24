@@ -1,6 +1,6 @@
 // Shows the stream. There are two ways, with the same interface:
 //   open(url, mount, events) -> { step(), unlock(), close() }
-//   events: onReady(), onAudio(ok), onKey(action), onLost(reason), onError(detail)
+//   events: onReady(), onAudio(ok), onKey(action), onLost(reason: "stalled" or "ended"), onError(the video element's error code)
 //
 // WebRTC: the player's stream page in an iframe, the route StreamISO's docs/API.md describes. The page is plain
 // ES5 and makes the WebRTC connection itself (and makes it again if it drops). Plain video (HLS): for engines
@@ -58,9 +58,9 @@
     var watch = setInterval(function () {
       if (!reported) return;
       if (video.currentTime !== lastTime) { lastTime = video.currentTime; stillSince = Date.now(); return; }
-      if (Date.now() - stillSince > STALL_MS) lost("the plain video stopped arriving");
+      if (Date.now() - stillSince > STALL_MS) lost("stalled");
     }, 1000);
-    video.addEventListener("ended", function () { if (reported) lost("the plain video ended"); });
+    video.addEventListener("ended", function () { if (reported) lost("ended"); });
     video.autoplay = true;
     mount.appendChild(video);
     video.addEventListener("playing", function ready() {
@@ -73,7 +73,7 @@
     });
     video.addEventListener("error", function () {
       var code = video.error ? video.error.code : 0;
-      if (code) events.onError("The TV's player could not play the plain video (error " + code + ").");
+      if (code) events.onError(code);
     });
     video.src = url;
     var played = video.play();

@@ -39,8 +39,8 @@
   function cmd(action, value) {
     if (session) session.lastCmd = Date.now();
     return S.api.cmd(action, value).catch(function (err) {
-      if (err.status === 503) osd("The player is not ready yet");
-      else if (err.status !== 409) osd(err.kind === "network" ? "No answer from the server" : err.message);
+      if (err.status === 503) osd(S.t("pl.notReady"));
+      else if (err.status !== 409) osd(err.kind === "network" ? S.t("pl.noAnswer") : S.errorText(err));
       throw err;
     });
   }
@@ -67,7 +67,7 @@
   function sendReturn() {
     session.lastNav = Date.now();  // the menu it opens needs Up and Down
     fire("return");
-    osd("Return");
+    osd(S.t("pl.return"));
   }
   function sendNav(value) {
     session.lastNav = Date.now();
@@ -104,7 +104,7 @@
     S.focus.setScope(S$("bar"), session.popButton);
   }
   function openPop(button, title, items, action) {
-    if (!items || !items.length) { osd(title + ": none on this disc"); return; }
+    if (!items || !items.length) { osd(S.t("pl.noneOnDisc", { what: title })); return; }
     var list = S$("pop-list");
     list.innerHTML = "";
     items.forEach(function (item) {
@@ -112,7 +112,7 @@
       b.type = "button";
       b.tabIndex = -1;
       b.setAttribute("data-focusable", "");
-      var name = item.id === -1 ? "Off" : item.name;
+      var name = item.id === -1 ? S.t("pl.off") : item.name;
       b.textContent = name;
       b.addEventListener("click", function () {
         fire(action, item.id);
@@ -131,7 +131,7 @@
   // ---------------------------------------------------------------- the actions
   function seekBy(seconds) {
     var st = session.status;
-    if (!st || !st.length) { osd("Not available here"); return; }
+    if (!st || !st.length) { osd(S.t("pl.notHere")); return; }
     var target = Math.max(0, Math.min(st.length, (st.time || 0) + seconds));
     st.time = target;
     renderStatus();
@@ -142,7 +142,7 @@
     var st = session.status;
     var volume = Math.max(0, Math.min(100, (st && typeof st.volume === "number" ? st.volume : 100) + delta));
     if (st) st.volume = volume;
-    osd("Volume " + volume + "%");
+    osd(S.t("pl.volume", { n: volume }));
     fire("volume", volume);
   }
   function toggleMute() {
@@ -151,7 +151,7 @@
     if (volume > 0) {
       session.premute = volume;
       setVolume(-volume);
-      osd("Muted");
+      osd(S.t("pl.muted"));
     } else {
       setVolume(session.premute || 100);
     }
@@ -161,7 +161,7 @@
   // key moves faster, because a film is too long to cross in steps of 10 seconds.
   function scrub(direction) {
     var st = session.status;
-    if (!st || !st.length) { osd("Not available here"); return; }
+    if (!st || !st.length) { osd(S.t("pl.notHere")); return; }
     var now = Date.now();
     var run = session.scrub;
     if (!run) run = session.scrub = { target: st.time || 0, presses: 0, last: 0 };
@@ -187,7 +187,7 @@
     var playing = session.status && session.status.state === "playing";
     if (session.status) session.status.state = playing ? "paused" : "playing";
     renderStatus();
-    osd(playing ? "Paused" : "Playing");
+    osd(S.t(playing ? "pl.paused" : "pl.playing"));
     fire("toggle");
   }
   // The media keys Play and Pause only act when they would change something.
@@ -196,7 +196,7 @@
     if (playing !== wanted) toggle();
   }
   function step(direction) {
-    osd(direction > 0 ? "Next" : "Previous");
+    osd(S.t(direction > 0 ? "pl.next" : "pl.previous"));
     fire(direction > 0 ? "chapter_next" : "chapter_prev");
   }
 
@@ -210,8 +210,8 @@
     volup: function () { setVolume(5); },
     mute: toggleMute,
     commit: commitScrub,
-    audio: function (button) { openPop(button, "Audio", session.status && session.status.audio, "audio"); },
-    subs: function (button) { openPop(button, "Subtitles", session.status && session.status.subtitles, "subtitle"); },
+    audio: function (button) { openPop(button, S.t("pl.audio"), session.status && session.status.audio, "audio"); },
+    subs: function (button) { openPop(button, S.t("pl.subtitles"), session.status && session.status.subtitles, "subtitle"); },
     menu: function () { fire("menu"); closeBar(); },
     // the menu of the part that is playing, as the Menu key of a DVD remote: often the one it was started from
     back: function () { closeBar(); sendReturn(); },
@@ -248,7 +248,7 @@
     if (!st) return;
     var playing = st.state === "playing";
     var toggleButton = S$("btn-toggle");
-    var wanted = playing ? "Pause" : "Play";
+    var wanted = S.t(playing ? "pl.pause" : "pl.play");
     if (toggleButton.getAttribute("aria-label") !== wanted || !toggleButton.firstChild) {
       toggleButton.setAttribute("aria-label", wanted);
       toggleButton.innerHTML = playing ? ICON_PAUSE : ICON_PLAY;
@@ -261,12 +261,12 @@
     S$("progress-fill").style.width = (length ? Math.min(100, now / length * 100) : 0) + "%";
     var extra = "";
     if (session.kind === "cd") {
-      if (typeof st.track === "number") extra = "Track " + (st.track + 1) + (st.tracks ? " of " + st.tracks : "");
+      if (typeof st.track === "number") extra = st.tracks ? S.t("pl.trackOf", { n: st.track + 1, total: st.tracks }) : S.t("pl.track", { n: st.track + 1 });
       renderTracks(st);
     } else if (st.title === 0 || !length) {
-      extra = "DVD menu";
+      extra = S.t("pl.dvdMenu");
     } else if (typeof st.chapter === "number") {
-      extra = "Chapter " + (st.chapter + 1);
+      extra = S.t("pl.chapter", { n: st.chapter + 1 });
     }
     S$("bar-extra").textContent = extra;
   }
@@ -301,7 +301,7 @@
       });
       li.addEventListener("click", function () {
         fire("track", i);
-        osd("Track " + t.n);
+        osd(S.t("pl.track", { n: t.n }));
       });
       list.appendChild(li);
     });
@@ -317,8 +317,8 @@
     session.failed = true;
     clearInterval(session.poll);
     clearTimeout(session.readyTimer);
-    var buttons = [{ label: "Back to library", action: function () { leave(); } }];
-    if (retry) buttons.unshift({ label: "Try again", action: retry });
+    var buttons = [{ label: S.t("pl.backToLibrary"), action: function () { leave(); } }];
+    if (retry) buttons.unshift({ label: S.t("tryAgain"), action: retry });
     S.dialog.show({ title: title, text: text, buttons: buttons, onBack: function () { leave(); } });
   }
 
@@ -328,12 +328,15 @@
     S.player.open(disc, resume);
   }
 
+  // A step of stream.js in the viewer's language.
+  function stepText(step) { return step && S.hasText("step." + step) ? S.t("step." + step) : step || S.t("step.none"); }
+
   // The network is only worth blaming once the TV has answered the server's offer.
   function streamFailure() {
     var step = session.stream && session.stream.step ? session.stream.step() : "asking the server for the plain video";
-    var text = "No picture after " + Math.round(config.readyTimeoutMs / 1000) + " seconds. Last step: " + step + ".";
-    if (/network/.test(step)) text += "\nCheck SERVER_IP on the server and that UDP ports 52000-52100 are open.";
-    failure("The video did not start", text, reopen);
+    var text = S.t("pl.noPicture", { s: Math.round(config.readyTimeoutMs / 1000), step: stepText(step) });
+    if (/network/.test(step)) text += "\n" + S.t("pl.checkNetwork");
+    failure(S.t("pl.videoNotStarted"), text, reopen);
   }
 
   // ------------------------------------------------------------- the opening flow
@@ -352,7 +355,7 @@
       }, function () {
         if (current !== session) return;
         // 503 means VLC is not ready yet. Both commands are safe to send again.
-        if (++attempts >= config.startRetries) failure("The disc did not start", "VLC did not accept the start command.", reopen);
+        if (++attempts >= config.startRetries) failure(S.t("pl.discNotStarted"), S.t("pl.vlcRefused"), reopen);
         else setTimeout(attempt, 1000);
       });
     }
@@ -366,7 +369,7 @@
     // with a word on why, until the disc's time moves (its first studio logo), or a minute at most.
     session.bdOpening = session.bluray;
     if (session.bdOpening) {
-      showLoading(session.disc.title, "Opening the Blu-ray… Its menu shows after the studio logos, in about a minute.");
+      showLoading(session.disc.title, S.t("pl.bdOpening"));
       var opening = session;
       setTimeout(function () {
         if (opening !== session || !session.bdOpening) return;
@@ -400,13 +403,13 @@
       if (current.started && sentAt < current.lastCmd + STATUS_SETTLE_MS) return;
       if (st.state === "offline") {
         current.vlcUp = false;
-        if (current.started) showLoading("VLC is starting", current.disc.title);
-        else S$("loading-text").textContent = "VLC is starting";
+        if (current.started) showLoading(S.t("pl.vlcStarting"), current.disc.title);
+        else S$("loading-text").textContent = S.t("pl.vlcStarting");
         return;
       }
       if (st.state === "idle") {
         if (current.started || Date.now() - current.openedAt > config.idleGraceMs) {
-          failure("Nothing is playing", "The disc was closed on the server, or it has not opened.");
+          failure(S.t("pl.nothingPlaying"), S.t("pl.closedOnServer"));
         }
         return;
       }
@@ -416,14 +419,14 @@
       if (wasMenu && !inMenu()) current.lastNav = 0;
       if (current.bdOpening && st.state === "playing" && st.time > 0) current.bdOpening = false;
       if (current.started) S$("loading").hidden = !current.bdOpening && !current.reconnecting;
-      else S$("loading-text").textContent = current.streamReady ? "Starting the disc" : "Connecting to the video";
+      else S$("loading-text").textContent = S.t(current.streamReady ? "pl.startingDisc" : "pl.connectingVideo");
       renderStatus();
       tryStart();
     }, function (err) {
       if (current !== session || current.failed) return;
       if (err.kind !== "network") return;
       if (++current.failures >= 3) {
-        failure("Server unreachable", "No answer from " + S.api.server() + " while playing.", function () {
+        failure(S.t("pl.unreachable"), S.t("pl.noAnswerPlaying", { server: S.api.server() }), function () {
           current.failed = false;
           current.failures = 0;
           current.poll = setInterval(poll, config.pollMs);
@@ -438,8 +441,7 @@
     if (session.kind === "cd") buildCd(info);
     var mode = S.stream.mode();
     if (mode === "none") {
-      failure("This TV cannot play the stream",
-        "The web engine for installed apps on this TV has no WebRTC. Choose Plain video in Settings.");
+      failure(S.t("pl.noWebrtc"), S.t("pl.noWebrtcText"));
       return;
     }
     var current = session;
@@ -448,7 +450,7 @@
       S.api.plainVideo().then(function (url) {
         if (current === session) openStream(url);
       }, function (err) {
-        if (current === session) failure("The plain video did not start", err.message, reopen);
+        if (current === session) failure(S.t("pl.plainNotStarted"), S.errorText(err), reopen);
       });
     } else {
       openStream(info.url);
@@ -469,8 +471,8 @@
     current.drops = (current.drops || []).filter(function (t) { return now - t < RECONNECT_WINDOW_MS; });
     current.drops.push(now);
     if (current.drops.length > MAX_RECONNECTS) {
-      failure("The video keeps stopping", "It stopped " + current.drops.length + " times in a few minutes. Last time: " +
-        reason + ".", retryAfterFailure(function () { current.drops = []; reconnect(reason); }));
+      failure(S.t("pl.keepsStopping"), S.t("pl.keepsStoppingText", { n: current.drops.length, reason: reason }),
+        retryAfterFailure(function () { current.drops = []; reconnect(reason); }));
       return;
     }
     current.reconnecting = true;
@@ -479,14 +481,14 @@
     if (current.stream) current.stream.close();
     current.stream = null;
     S$("stage").innerHTML = "";
-    showLoading(current.disc.title, "The video stopped (" + reason + "). Reconnecting…");
+    showLoading(current.disc.title, S.t("pl.reconnecting", { reason: reason }));
     function open(url) {
       if (current !== session) return;
       openStream(url);
       current.readyTimer = setTimeout(function () {
         if (current !== session || current.streamReady) return;
         current.reconnecting = false;
-        failure("The video did not come back", "Last step: " + (current.stream ? current.stream.step() : "none") + ".",
+        failure(S.t("pl.notBack"), S.t("pl.lastStep", { step: stepText(current.stream && current.stream.step()) }),
           retryAfterFailure(function () { reconnect(reason); }));
       }, config.readyTimeoutMs);
     }
@@ -494,7 +496,7 @@
       S.api.plainVideo().then(open, function (err) {
         if (current !== session) return;
         current.reconnecting = false;
-        failure("The plain video did not start", err.message, retryAfterFailure(function () { reconnect(reason); }));
+        failure(S.t("pl.plainNotStarted"), S.errorText(err), retryAfterFailure(function () { reconnect(reason); }));
       });
     } else {
       open(current.info.url);
@@ -527,9 +529,9 @@
         }
         tryStart();
       },
-      onLost: function (reason) { S.player.streamLost(reason); },
-      onError: function (detail) {
-        failure("This TV did not accept the stream", detail + "\n\n" + navigator.userAgent, reopen);
+      onLost: function (reason) { S.player.streamLost(S.hasText("lost." + reason) ? S.t("lost." + reason) : reason); },
+      onError: function (code) {
+        failure(S.t("pl.notAccepted"), S.t("pl.plainError", { code: code }) + "\n\n" + navigator.userAgent, reopen);
       },
       onAudio: function (ok) {
         if (!session) return;
@@ -593,18 +595,18 @@
         audible: null, barOpen: false, pop: null
       };
       document.body.classList.toggle("cd-mode", session.kind === "cd");
-      showLoading("Opening " + disc.title, "");
+      showLoading(S.t("pl.opening", { title: disc.title }), "");
       S.focus.setScope(S$("sink"));
       S.tv.keepScreenOn(true);
       var current = session;
       S.api.play(disc.id, resume).then(S.api.player).then(function (info) {
         if (current !== session) return;
-        if (!info.id) { failure("Nothing is playing", "The server did not open the disc.", reopen); return; }
+        if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
         startStream(info);
       }, function (err) {
         if (current !== session) return;
-        failure(err.kind === "network" ? "Server unreachable" : "The disc did not open",
-          err.kind === "network" ? "No answer from " + S.api.server() + "." : err.message, reopen);
+        failure(S.t(err.kind === "network" ? "pl.unreachable" : "pl.discNotOpened"),
+          err.kind === "network" ? S.t("pl.noAnswerFrom", { server: S.api.server() }) : S.errorText(err), reopen);
       });
     },
     handleKey: function (name) {

@@ -75,7 +75,7 @@
   // extra: more of the app's storage to set, such as the second address or the API key.
   function loadApp(server, showSeen, extra) {
     localStorage.setItem("streamiso.server", server === undefined ? location.origin : server);
-    ["streamiso.server2", "streamiso.key", "streamiso.serverChoice"].forEach(function (k) { localStorage.removeItem(k); });
+    ["streamiso.server2", "streamiso.key", "streamiso.serverChoice", "streamiso.lang"].forEach(function (k) { localStorage.removeItem(k); });
     for (var k in extra || {}) localStorage.setItem(k, extra[k]);
     localStorage.removeItem("streamiso.showSeen");
     localStorage.removeItem("streamiso.video");
@@ -1003,6 +1003,31 @@
       }).then(function () {
         check("too many drops end in a dialog", !$("dialog").hidden && /keeps stopping/.test($("dialog-title").textContent), $("dialog-title").textContent);
         return press("back");
+      });
+    },
+
+    // Both languages have the same words, and the TV's language picks one.
+    function translation() {
+      var strings = S().strings, missing = [];
+      Object.keys(strings.en).forEach(function (k) { if (strings["pt-BR"][k] === undefined) missing.push("pt-BR " + k); });
+      Object.keys(strings["pt-BR"]).forEach(function (k) { if (strings.en[k] === undefined) missing.push("en " + k); });
+      check("both languages have every key", !missing.length, missing);
+      check("English by default (this browser)", S().language() === "en", S().language());
+      check("a value goes into its place", S().t("cat.continueAt", { time: "1:05" }) === "Continue at 1:05");
+      check("an error is told by its code", S().errorText({ code: "wrong_login", message: "Wrong name or password!" }) === "Wrong name or password");
+      check("an unknown code keeps the server's words", S().errorText({ code: "from_the_future", message: "Something new" }) === "Something new");
+      return post("/_mock/reset").then(function () {
+        return loadApp(undefined, undefined, { "streamiso.lang": "pt-BR" });
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library in Portuguese");
+      }).then(function () {
+        var titles = Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (el) { return el.textContent; });
+        check("the library speaks Portuguese", titles[0] === "Continuar" && titles[1] === "DVDs" && titles[2] === "CDs de música", titles);
+        check("the page's own words too", $("catalog-settings").textContent === "Configurações" && doc().documentElement.lang === "pt-BR",
+          $("catalog-settings").textContent);
+        check("and the buttons' names", doc().querySelector('[data-act="mute"]').getAttribute("aria-label") === "Sem som");
+        check("a card's note", /Continuar em 42:15/.test(discCard(DVD_RESUME).textContent), discCard(DVD_RESUME).textContent);
+        localStorage.removeItem("streamiso.lang");
       });
     }
   ];
