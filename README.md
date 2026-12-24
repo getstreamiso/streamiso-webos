@@ -52,15 +52,9 @@ To put it on the TV you need a PC on the same network as the TV, with one of the
 
 ### 1. Set up the server
 
-The app runs from a `file://` page, and StreamISO refuses API calls from other origins unless they carry its key.
-Add a key of your choice to StreamISO's `.env`, then run `docker compose up -d`:
-
-```ini
-API_KEY=pick-any-key
-```
-
-Type the same key in the app's Settings. The Settings screen also takes a second address for the same server, such as
-its Tailscale address, used when the first one does not answer (or always, if you choose it there).
+The app needs a StreamISO server with accounts (newer than 0.7): open StreamISO in a browser once to create the first
+account. The TV logs in with an account, like a browser, and shows among that account's devices (Account, Devices),
+where it can be logged out.
 
 ### 2. Turn on developer mode on the TV
 
@@ -86,7 +80,7 @@ C:\dev\streamiso-webos\tools\ares.cmd ares-setup-device -a tv -i "host=192.168.0
 C:\dev\streamiso-webos\tools\ares.cmd ares-novacom --device tv --getkey
 
 # Each version
-C:\dev\streamiso-webos\tools\ares.cmd ares-install --device tv io.github.rubinhos.streamiso_0.2.1_all.ipk
+C:\dev\streamiso-webos\tools\ares.cmd ares-install --device tv io.github.rubinhos.streamiso_0.2.0_all.ipk
 ```
 
 Give file paths relative to the current folder, with forward slashes: only that folder is visible in the container.
@@ -95,17 +89,27 @@ Give file paths relative to the current folder, with forward slashes: only that 
 
 ### 4. Open the app
 
-Open **StreamISO** in the TV's app list. The first screen asks for:
+Open **StreamISO** in the TV's app list. The first screen is **Servers**:
 
-- **Address:** your server's address, for example `192.168.0.10:8080` (the port is 8080 if you leave it out).
-- **Second address** (optional): another way to reach the same server, such as its Tailscale address (see
-  [Using it away from home](#using-it-away-from-home-tailscale)).
-- **API key:** the `API_KEY` from the server's `.env`.
-- **Use:** **Automatic** tries the address first and, if it does not answer within 4 seconds, the second one. Or choose
-  always the address, or always the second address.
+- **On this network:** the app looks for StreamISO servers on the TV's network (port 8080) and lists them. Press OK on one
+  to add it. **Search the network** looks again.
+- **Add a server:** by its address, for example `192.168.0.10:8080` (the port is 8080 if you leave it out), for a server
+  the search does not find (another port, another network). It also takes a **second address** for the same server,
+  such as its Tailscale address (see [Using it away from home](#using-it-away-from-home-tailscale)), and which to
+  **Use**: **Automatic** tries the address first and, if it does not answer within 4 seconds, the second one; or always
+  the address, or always the second address.
 
-Press OK on a field to type, then choose **Save and connect**. The app remembers it all, and you can change it later in
-**Settings**, which also shows the address in use.
+Then log in to the server, in one of two ways:
+
+- **With a code:** the TV shows a 6-digit code. On a phone or computer, open StreamISO, go to **Account**, **Quick
+  Connect**, and type it (or open the address the TV shows). The TV logs in as you. No typing with the remote.
+- **With your password:** your StreamISO name and password (or your Jellyfin ones, when the server lets Jellyfin
+  accounts in). Press OK on a field to type.
+
+The TV remembers the server and the login, and opens that server's library by itself the next time. **Switch server**,
+at the top of the library, goes back to the servers: to open another one, add one, change a server's addresses
+(**Edit**), or **Remove** it (which also logs the TV out of it). Each server shows whether it answers and who is logged
+in there.
 
 If the video stops while a disc plays (the network or the server), the app opens the stream again by itself, without
 reopening the disc. If it keeps stopping, it says so and offers to try again.
@@ -114,7 +118,7 @@ The app speaks Portuguese on a TV set to Portuguese, and English otherwise.
 
 ## Using it away from home (Tailscale)
 
-StreamISO has no login, so do not open its ports on your router. To reach the server from another place, use
+Do not open StreamISO's ports on your router. To reach the server from another place, use
 [Tailscale](https://tailscale.com), a private VPN between your own devices, set up on the server as the
 [StreamISO README](https://github.com/getstreamiso/streamiso#watching-from-another-network-tailscale) describes (Tailscale
 on the server, and its Tailscale IP added to `SERVER_IP`).
@@ -122,7 +126,7 @@ on the server, and its Tailscale IP added to `SERVER_IP`).
 LG TVs have no Tailscale app, so a TV can only use it through a device on its own network that does: a router with
 Tailscale (OpenWrt, GL.iNet and some others offer it), or a PC or Raspberry Pi set up as a
 [subnet router](https://tailscale.com/kb/1019/subnets) for that network, with the TV's network sending the
-`100.64.0.0/10` range to it. Then, in the app's Settings, keep the home address as the first one, type the server's
+`100.64.0.0/10` range to it. Then, in the server's **Edit**, keep the home address as the first one, type the server's
 Tailscale address (`100.101.102.103:8080`) as the second one, and leave **Use: Automatic**.
 
 A TV that stays at home does not need any of this: the home address is enough.

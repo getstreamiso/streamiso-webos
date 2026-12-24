@@ -9,7 +9,7 @@
   var openKey = null;         // the season being shown, if any
   var gridScroll = 0;         // where the full grid was scrolled when the season opened
   var observer = null;
-  var onOpen = null, onSettings = null;
+  var onOpen = null, onServers = null;
   // The "Hide watched" switch, on unless turned off. (It replaced "streamiso.showSeen", which is ignored, so
   // every TV starts with it on.)
   var SEEN_KEY = "streamiso.hideSeen";
@@ -383,12 +383,14 @@
 
   function showError(err) {
     S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
+    // The login ended on the server (logged out from the account page): log in again.
+    if (err.status === 401 && S.api.loginEnded) { S.app.loginAgain(); return; }
     S.dialog.show({
       title: S.t(err.kind === "network" ? "cat.unreachable" : "cat.serverError"),
       text: err.kind === "network" ? S.t("cat.unreachableText", { server: S.api.server() }) : S.errorText(err),
       buttons: [
         { label: S.t("tryAgain"), action: function () { S.catalog.show(); } },
-        { label: S.t("settings"), action: onSettings }
+        { label: S.t("srv.switch"), action: onServers }
       ],
       onBack: function () { S.tv.exit(); }
     });
@@ -397,8 +399,8 @@
   S.catalog = {
     init: function (handlers) {
       onOpen = handlers.open;
-      onSettings = handlers.settings;
-      S.$("catalog-settings").addEventListener("click", onSettings);
+      onServers = handlers.servers;
+      S.$("catalog-settings").addEventListener("click", onServers);
       S.$("catalog-seen").addEventListener("click", toggleSeen);
     },
     show: function () {

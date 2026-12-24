@@ -20,8 +20,10 @@
   }
 
   // Picks the best rectangle in a direction, or -1. The nearest row or column wins first, then the one most
-  // in line: pressing Down reaches the card right below, not a closer one off to the side.
-  function pick(from, rects, direction) {
+  // in line: pressing Down reaches the card right below, not a closer one off to the side. fromStart: going up
+  // or down from a text field, the row is read from its start, so Down from a field reaches the first button
+  // under it (Save), not the one under its middle.
+  function pick(from, rects, direction, fromStart) {
     var best = -1, bestScore = Infinity;
     var vertical = direction === "up" || direction === "down";
     var sign = direction === "down" || direction === "right" ? 1 : -1;
@@ -38,7 +40,8 @@
       if (!vertical && overlap <= 0) return;
       var fromCenter = vertical ? (from.left + from.right) / 2 : (from.top + from.bottom) / 2;
       var center = vertical ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2;
-      var score = Math.max(gap, 0) * 4 + Math.abs(center - fromCenter) + (overlap > 0 ? 0 : 2000);
+      var offset = vertical && fromStart ? Math.abs(r.left - from.left) : Math.abs(center - fromCenter);
+      var score = Math.max(gap, 0) * 4 + offset + (overlap > 0 ? 0 : 2000);
       if (score < bestScore) { bestScore = score; best = i; }
     });
     return best;
@@ -103,7 +106,8 @@
       var list = candidates();
       var current = document.activeElement;
       var others = list.filter(function (el) { return el !== current; });
-      var index = pick(current.getBoundingClientRect(), others.map(function (el) { return el.getBoundingClientRect(); }), direction);
+      var index = pick(current.getBoundingClientRect(), others.map(function (el) { return el.getBoundingClientRect(); }), direction,
+        current.classList.contains("field"));
       if (index < 0) return false;
       place(others[index]);
       return true;

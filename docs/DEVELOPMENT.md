@@ -25,7 +25,9 @@ python tools/mock_server.py
 docker run --rm -p 8090:8090 -p 8091:8091 -v "$PWD:/repo:ro" python:3.12-slim python /repo/tools/mock_server.py
 ```
 
-- **App:** <http://localhost:8090/app/>, with `localhost:8090` as the server's address.
+- **App:** <http://localhost:8090/app/>, with `localhost:8090` as the server's address. Log in as `Ana` with the password
+  `secret`, or with the code: `curl -X POST localhost:8090/_mock/quick-connect` stands for someone typing it on a phone.
+  A PC cannot tell the app its network address, so the search finds nothing there; the tests stand in a TV's address.
 - **Tests:** <http://localhost:8090/tests/>. They press keys in the real app, and check the focus and the commands sent.
 
 ## Words
@@ -36,13 +38,26 @@ in the code, `data-t` (the text) and `data-t-label` (the button's name) in `inde
 (`err.<code>`), and a code the app does not know shows the server's English words. A test checks that both languages
 have every key.
 
+## Servers and logins
+
+The app keeps the servers it knows in `localStorage["streamiso.servers"]`: for each, the id and name `GET /api/info` gives,
+its address and second address, which to use, and the login (`token`, sent as `Authorization: Bearer`). The one in use
+is `streamiso.current`, and opens by itself the next time. A `401` while the library loads means the login ended (the
+TV was logged out from the account page): the app forgets the token and shows the login again.
+
+A TV app cannot send UDP, so it cannot ask StreamISO's discovery port. **Search the network** asks the 254 addresses of
+the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 8080, 32 at a time with 1.5 seconds each
+(about 12 seconds at most), and lists each server once, by its id. Covers carry the media token of the last library
+(`?t=`), as `<img>` sends no header.
+
 ## The remote
 
 | Where | Arrows and OK | Back |
 |---|---|---|
 | Catalog | Move and open | Leave the app |
 | A season's discs | Move and open | Return to the catalog |
-| Settings | Move, OK to type | Return to the catalog |
+| Servers | Move and open | Return to the library, or leave the app when no server is open |
+| A server's form, the login | Move, OK to type | Return to the servers |
 | DVD menu, bar closed | Go to the disc's menu | Open the bar |
 | DVD film, bar closed | Up, Down and OK open the bar. Left and Right go to the disc | Return: the menu of what is playing |
 | DVD, bar open | Move between the controls | Close the bar |
@@ -105,7 +120,7 @@ after `play` shows a DVD at 854x480 with sound. The plain video has not been tri
 1. **Video:** does a DVD play? Is the picture full size, without flicker? Do installed apps on this webOS version have
    WebRTC?
 2. **Sound:** if "Press any key to turn the sound on" stays up after a key press, sound is blocked.
-3. **Settings:** which engine and video route show up?
+3. **A server's form (Edit):** which engine, video route and TV address show up?
 4. **DVD menu:** do the arrows and OK work, including in the first 20 seconds, when the stream's page asks for the focus?
 5. **Back:** in each row of the table above. Back in the catalog should close the app.
 6. **Media keys:** which ones the remote has, and whether they work.
@@ -114,6 +129,8 @@ after `play` shows a DVD at 854x480 with sound. The plain video has not been tri
    `com.webos.service.tvpower`, which may not be open to apps in developer mode.
 9. **Magic Remote pointer:** pointing and clicking on cards and buttons, and the arrows again after the pointer hides.
 10. **Home button during a film:** it should pause. See what happens when you return.
-11. **The new Settings fields:** typing the second address and the API key, and whether the two columns fit the screen.
+11. **Servers:** does **Search the network** find the server (it needs the TV's address, from
+    `com.webos.service.connectionmanager`)? Does the TV show under the account's devices with its model? Typing the
+    password: does the password keyboard open? Do the server's form's two columns fit the screen?
 12. **Reconnecting:** turn the server's network off for a moment during a film. The picture should come back without
     the disc starting over.

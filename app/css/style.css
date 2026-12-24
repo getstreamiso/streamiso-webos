@@ -14,15 +14,15 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .row > *:last-child { margin-right: 0; }
 
 /* The focus style. Every focusable thing uses it, so the focus always looks the same. */
-.btn, .card, .field, #cd-tracks li, #pop-list button { outline: none; }
-.btn:focus, .field:focus, .field.editing, #pop-list button:focus, #cd-tracks li:focus {
+.btn, .card, .field, .server, #cd-tracks li, #pop-list button { outline: none; }
+.btn:focus, .field:focus, .field.editing, .server:focus, #pop-list button:focus, #cd-tracks li:focus {
   background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff;
 }
 .btn { font: inherit; padding: 16px 30px; color: inherit; background: #252c35; border: 0; border-radius: 12px; white-space: nowrap; }
 .btn.off { opacity: .55; }
 
 /* Settings */
-#settings { padding: 60px 120px; }
+#settings { padding: 50px 120px; }
 #settings .logo { width: 300px; margin-bottom: 24px; }
 .columns { display: flex; align-items: flex-start; }
 .column { width: 1000px; }
@@ -34,7 +34,38 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .message.ok { color: #75e3a5; }
 #settings h2 { margin-top: 44px; font-size: 30px; color: #a4b0bd; }
 #settings .side h2:first-child { margin-top: 0; }
+/* What this TV can do, under the form's buttons: small enough to fit below them. */
+#settings .column > h2 { margin-top: 26px; }
+#settings .diag { font-size: 20px; line-height: 1.3; }
 .diag { margin: 0; font: 24px/1.4 Consolas, "DejaVu Sans Mono", monospace; color: #a4b0bd; white-space: pre-wrap; word-break: break-word; }
+
+/* Servers */
+#servers, #login { padding: 60px 120px; }
+#servers .logo, #login .logo { width: 300px; margin-bottom: 24px; }
+#servers > .muted { margin: 0 0 30px; }
+#servers-scroll { height: 690px; overflow: hidden; padding: 10px 10px 0; margin: 0 -10px; }
+.server-row { display: flex; align-items: stretch; margin-bottom: 20px; }
+.server { position: relative; display: block; width: 1220px; padding: 18px 28px; margin-right: 18px; color: inherit; font: inherit; text-align: left; background: #1c2229; border: 0; border-radius: 14px; }
+.server.found { background: #171c22; border: 2px dashed #3a434e; }
+.server-name { display: block; font-size: 36px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 260px; }
+.server-address, .server-user { display: block; font-size: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.server-state { position: absolute; right: 28px; top: 24px; font-size: 25px; color: #a4b0bd; }
+.server-state.online { color: #75e3a5; }
+.server-state.offline { color: #ff9c9c; }
+.server:focus .muted, .server:focus .server-state { color: #14171b; }
+.server-row .btn { margin-right: 18px; }
+.servers-actions { margin: 10px 0 36px; }
+#servers h2 { margin: 0 0 8px; font-size: 30px; color: #a4b0bd; }
+
+/* Logging in */
+#login-address { margin: 0 0 30px; }
+#login .column.qc { width: 860px; }
+#login .column.side { width: 700px; margin-left: 80px; }
+#login .field { width: 100%; }
+#login h2 { font-size: 34px; }
+#qc-code { margin: 28px 0 18px; font: 600 132px/1.1 Consolas, "DejaVu Sans Mono", monospace; letter-spacing: 10px; color: #ffc83d; min-height: 146px; }
+#qc-link { font-size: 26px; word-break: break-all; }
+#login > .row { margin-top: 20px; }
 
 /* Catalog */
 #catalog-head { position: absolute; left: 0; top: 0; width: 1920px; height: 200px; padding: 28px 70px; display: flex; align-items: flex-start; background: #0c0f13; z-index: 2; }

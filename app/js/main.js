@@ -1,22 +1,26 @@
 // Starts the app and sends every key to whatever is on screen.
+//
+// The way through: the servers screen (the first time, or to switch) -> a server's login, when the TV is not
+// logged in there -> its library -> the player. The server last used opens by itself the next time.
 (function (S) {
   "use strict";
 
-  var SCREENS = ["settings", "catalog", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "player"];
   var current = null;
 
   S.show = function (name) {
+    if (current === "login" && name !== "login") S.login.leave();
     current = name;
     SCREENS.forEach(function (id) { S.$(id).hidden = id !== name; });
   };
   S.currentScreen = function () { return current; };
 
   function controller() {
-    return current === "player" ? S.player : current === "settings" ? S.settings : S.catalog;
+    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login }[current] || S.catalog;
   }
 
   function onKeyDown(e) {
-    if (S.focus.isLocked()) { S.settings.handleEditingKey(e); return; }
+    if (S.focus.isLocked()) { S.fields.handleEditingKey(e); return; }
     var name = S.tv.keyName(e);
     if (!name) return;
     e.preventDefault();
@@ -34,9 +38,39 @@
     document.documentElement.style.zoom = Math.abs(scale - 1) < 0.01 ? "" : String(scale);
   }
 
-  function openSettings() {
-    S.settings.show(function () { S.catalog.show(); });
-  }
+  S.app = {
+    // Opens a server: its library when the TV is logged in there, else its login, once it answers.
+    connect: function (server) {
+      S.discovery.stop();
+      S.api.use(server.id);
+      if (server.token) { S.catalog.show(); return; }
+      S.api.probe(server).then(function (r) {
+        if (!S.api.current() || S.api.current().id !== server.id) return;
+        // What the server says it is now: its name may have changed in its settings.
+        if (r.data.id && (r.data.id !== server.id || r.data.name !== server.name)) {
+          server = S.api.save({ id: r.data.id, previousId: server.id, name: r.data.name, first: server.first, second: server.second,
+            choice: server.choice, dropLogin: r.data.id !== server.id }, r.at);
+        }
+        S.login.show(server, r.at, r.data);
+      }, function (err) {
+        S.servers.show();
+        S.dialog.show({
+          title: S.t(err.kind === "network" ? "cat.unreachable" : "cat.serverError"),
+          text: err.kind === "network" ? S.t("srv.unreachableText", { server: err.at || server.first }) : S.errorText(err),
+          buttons: [
+            { label: S.t("tryAgain"), action: function () { S.app.connect(server); } },
+            { label: S.t("ok"), action: function () {} }
+          ],
+          onBack: function () {}
+        });
+      });
+    },
+    // The server ended the TV's login: log in again.
+    loginAgain: function () {
+      var server = S.api.current();
+      S.api.logout().then(function () { S.app.connect(S.api.current() || server); });
+    }
+  };
 
   function start() {
     fitWindow();
@@ -47,9 +81,11 @@
     setTimeout(fitWindow, 2000);
     S.tv.registerKeys();
     S.settings.init();
+    S.servers.init();
+    S.login.init();
     S.catalog.init({
       open: function (disc, resume) { S.player.open(disc, resume); },
-      settings: openSettings
+      servers: function () { S.servers.show(); }
     });
     S.player.init({ exit: function () { S.catalog.show(); } });
     document.addEventListener("keydown", onKeyDown);
@@ -58,8 +94,9 @@
     });
     window.addEventListener("pagehide", S.player.onClosing);
     S.focus.guard();
-    if (S.api.server()) S.catalog.show();
-    else openSettings();
+    var server = S.api.current();
+    if (server) S.app.connect(server);
+    else S.servers.show();
   }
 
   start();

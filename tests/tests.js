@@ -42,8 +42,10 @@
     return until(test, "", ms || 1500).then(function () { return true; }, function () { return false; });
   }
 
+  // As a logged-in app: the mock knows the token "tok-test".
   function post(path, body) {
-    return fetch(path, { method: "POST", body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); });
+    return fetch(path, { method: "POST", body: JSON.stringify(body || {}), headers: { Authorization: "Bearer tok-test" } })
+      .then(function (r) { return r.json(); });
   }
   function mockLog() { return fetch("/_mock/log").then(function (r) { return r.json(); }); }
   function actions() { return mockLog().then(function (d) { return d.log; }); }
@@ -70,13 +72,23 @@
     return names.reduce(function (p, n) { return p.then(function () { return press(n); }); }, Promise.resolve());
   }
 
+  // The app starts on the mock as its server, logged in, unless server is "" (no server yet).
   // showSeen: false starts the app as it does at first, with the discs already played hidden. Most tests need
   // them, so they are shown otherwise.
-  // extra: more of the app's storage to set, such as the second address or the API key.
+  // extra: more of the app's storage to set, such as the language; extra.server changes the server's entry
+  // (its second address, its token...).
   function loadApp(server, showSeen, extra) {
-    localStorage.setItem("streamiso.server", server === undefined ? location.origin : server);
-    ["streamiso.server2", "streamiso.key", "streamiso.serverChoice", "streamiso.lang"].forEach(function (k) { localStorage.removeItem(k); });
-    for (var k in extra || {}) localStorage.setItem(k, extra[k]);
+    ["streamiso.server", "streamiso.server2", "streamiso.key", "streamiso.serverChoice", "streamiso.lang",
+     "streamiso.servers", "streamiso.current"].forEach(function (k) { localStorage.removeItem(k); });
+    extra = extra || {};
+    if (server !== "") {
+      var entry = { id: "mock-server", name: "Mock server", first: server === undefined ? location.origin : server, second: "",
+        choice: "auto", token: "tok-test", user: { name: "Ana", admin: true } };
+      for (var f in extra.server || {}) entry[f] = extra.server[f];
+      localStorage.setItem("streamiso.servers", JSON.stringify([entry]));
+      localStorage.setItem("streamiso.current", "mock-server");
+    }
+    for (var k in extra) if (k !== "server") localStorage.setItem(k, extra[k]);
     localStorage.removeItem("streamiso.showSeen");
     localStorage.removeItem("streamiso.video");
     localStorage.setItem("streamiso.hideSeen", showSeen === false ? "1" : "0");
@@ -110,7 +122,7 @@
 
   var tests = [
     function pickGeometry() {
-      var pick = function (from, rects, dir) { return window.__pick(from, rects, dir); };
+      var pick = function (from, rects, dir, fromStart) { return window.__pick(from, rects, dir, fromStart); };
       var r = function (l, t, w, h) { return { left: l, top: t, right: l + w, bottom: t + h }; };
       var grid = [r(0, 0, 100, 100), r(120, 0, 100, 100), r(240, 0, 100, 100), r(0, 120, 100, 100), r(120, 120, 100, 100), r(240, 120, 100, 100)];
       check("down goes to the card right below", pick(grid[1], grid, "down") === 4);
@@ -120,6 +132,8 @@
       check("down prefers a card in line over a nearer one to the side",
         pick(r(0, 0, 100, 100), [r(300, 110, 100, 100), r(0, 160, 100, 100)], "down") === 1);
       check("down reaches a shorter last row", pick(grid[5], [r(0, 240, 100, 100)], "down") === 0);
+      check("down from a wide field reaches the first button under it",
+        pick(r(0, 0, 1000, 60), [r(0, 100, 300, 60), r(320, 100, 130, 60)], "down", true) === 0);
     },
 
     function catalog() {
@@ -363,10 +377,10 @@
         S().focus.focus(discCard(DVD_PLAIN));
         return press("enter");
       }).then(function () {
-        return until(function () { var v = doc().querySelector("#stage video"); return v && v.src.slice(-17) === "/_mock/plain.m3u8"; }, "the plain video", 8000)
+        return until(function () { var v = doc().querySelector("#stage video"); return v && /\/_mock\/plain\.m3u8\?t=m1$/.test(v.src); }, "the plain video", 8000)
           .then(function () { return true; }, function () { return false; });
       }).then(function (playing) {
-        check("the plain video plays the URL the server gives", playing);
+        check("the plain video plays the URL the server gives, with the media token", playing);
         return actions();
       }).then(function (log) {
         check("the app asks the server for the plain video", hasAction(log, "plain_video"), log);
@@ -388,7 +402,7 @@
         check("arrows and OK go to the DVD menu", JSON.stringify(navs) === JSON.stringify(["up", "down", "left", "right", "activate"]), navs);
         check("the bar stays closed for those keys", !shown("bar"));
         // OK left the menu, and the rest of this test needs the menu.
-        return post("/api/player/cmd", { action: "menu" });
+        return post("/api/sessions/main/command", { action: "menu" });
       }).then(function () {
         return sleep(1200);
       }).then(clearLog).then(function () {
@@ -445,14 +459,14 @@
       }).then(actions).then(function (log) {
         check("DVD menu button sends menu", hasAction(log, "menu"), log);
         check("the bar closes so arrows work in the menu", !shown("bar"));
-        return post("/api/player/cmd", { action: "nav", value: "activate" });  // from the menu into the film
+        return post("/api/sessions/main/command", { action: "nav", value: "activate" });  // from the menu into the film
       }).then(function () {
         return sleep(1500);  // the status says it is a film
       }).then(clearLog).then(function () {
         return press("back");
       }).then(actions).then(function (log) {
         check("in a film, Back is Return", hasAction(log, "return") && !shown("bar"), log);
-        return post("/api/player/cmd", { action: "nav", value: "activate" });
+        return post("/api/sessions/main/command", { action: "nav", value: "activate" });
       }).then(function () {
         return sleep(1500);
       }).then(function () {
@@ -583,7 +597,7 @@
         return press("back");
       }).then(actions).then(function (log) {
         check("in the film, Back is Return, not the bar", hasAction(log, "return") && !shown("bar"), log);
-        return post("/api/player/cmd", { action: "nav", value: "activate" });  // from that menu into the film again
+        return post("/api/sessions/main/command", { action: "nav", value: "activate" });  // from that menu into the film again
       }).then(function () {
         return sleep(1500);
       }).then(clearLog).then(function () {
@@ -601,7 +615,7 @@
         check("in a short title, Up goes to the disc", hasAction(log, "nav", "up") && !shown("bar"), log);
         return post("/_mock/set", { film_length: 6300 });
       }).then(function () {
-        return post("/api/player/cmd", { action: "menu" });
+        return post("/api/sessions/main/command", { action: "menu" });
       }).then(function () {
         return sleep(1200);
       }).then(function () {
@@ -802,7 +816,7 @@
       }).then(function () {
         return openDisc(DVD_PLAIN);
       }).then(function () {
-        return post("/api/stop");  // someone closes the disc from another screen
+        return post("/api/sessions/main/stop");  // someone closes the disc from another screen
       }).then(function () {
         return until(function () { return shown("dialog"); }, "nothing playing", 5000);
       }).then(function () {
@@ -894,13 +908,140 @@
       });
     },
 
+    // The first time there is no server: the servers screen searches the network, and a server found there
+    // logs the TV in with a Quick Connect code someone types on their phone.
     function firstRun() {
+      var log0;
       return post("/_mock/reset").then(function () { return loadApp(""); }).then(function () {
-        return until(function () { return shown("settings"); }, "the settings screen");
+        return until(function () { return shown("servers") && $("found-status").textContent; }, "the servers screen");
       }).then(function () {
-        check("first launch asks for the server", /Connect/.test($("settings-title").textContent));
-        check("the field has the focus", active().id === "server-field", active().id);
-        check("no keyboard until OK is pressed", !S().focus.isLocked());
+        check("no server yet says so", shown("servers-none"));
+        check("a PC cannot tell its address, so it cannot search", /did not tell its network address/.test($("found-status").textContent),
+          $("found-status").textContent);
+        check("Add a server has the focus", active().id === "servers-add", active().id);
+        // As on a TV on the mock's network: 127.0.0.x is this machine.
+        S().tv.localAddress = function () { return "127.0.0.1"; };
+        S().discovery.config.port = Number(location.port);
+        return press("right");
+      }).then(function () {
+        check("right reaches Search the network", active().id === "servers-search", active().id);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return doc().querySelector("#found-list .server") && !S().discovery.searching(); }, "the server found", 30000);
+      }).then(function () {
+        var rows = doc().querySelectorAll("#found-list .server");
+        check("the server is found once, whatever address answered", rows.length === 1, rows.length);
+        check("by its name", /Mock server/.test(rows[0].textContent), rows[0].textContent);
+        return press("down");
+      }).then(function () {
+        check("down reaches it", active().classList.contains("found"), active().className);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("login") && /123 456/.test($("qc-code").textContent); }, "the login with a code");
+      }).then(function () {
+        check("the login names the server", /Mock server/.test($("login-title").textContent), $("login-title").textContent);
+        check("the name field has the focus", active().id === "name-field", active().id);
+        check("the code's link opens the account page", /\/account\?code=123456/.test($("qc-link").textContent), $("qc-link").textContent);
+        return post("/_mock/quick-connect");
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library after the code", 10000);
+      }).then(function () {
+        var saved = JSON.parse(localStorage.getItem("streamiso.servers"));
+        check("the server is kept, logged in", saved.length === 1 && saved[0].id === "mock-server" && /^tok-/.test(saved[0].token) &&
+          saved[0].user.name === "Ana", saved);
+        check("and opens next time", localStorage.getItem("streamiso.current") === "mock-server");
+        return actions();
+      }).then(function (log) {
+        log0 = log;
+        var asked = log.filter(function (e) { return e.action === "quick_connect"; })[0];
+        check("the code names the TV", asked && /^LG TV/.test(asked.value), log);
+        check("the library is read with the new login", !hasAction(log0, "refused"), log0);
+      });
+    },
+
+    // The name and password, typed with the remote.
+    function passwordLogin() {
+      return post("/_mock/reset").then(function () {
+        return loadApp(undefined, undefined, { server: { token: "", user: null } });
+      }).then(function () {
+        return until(function () { return shown("login") && active() && active().id === "name-field"; }, "the login");
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        check("OK starts typing the name", S().focus.isLocked() && active().id === "name-input", active().id);
+        $("name-input").value = "ana";
+        return press("enter");
+      }).then(function () {
+        return press("down");
+      }).then(function () {
+        check("down reaches the password", active().id === "password-field", active().id);
+        $("password-input").value = "wrong";
+        S().focus.focus($("login-go"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return /Wrong name or password/.test($("login-message").textContent); }, "the refusal");
+      }).then(function () {
+        check("a wrong password says so, in the TV's words", $("login-message").textContent === "Wrong name or password");
+        $("password-input").value = "secret";
+        return press("enter");
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(actions).then(function (log) {
+        check("the password is not kept", $("password-input").value === "" && !/secret/.test(localStorage.getItem("streamiso.servers")));
+        check("the login names the TV", log.some(function (e) { return e.action === "device" && /^LG TV/.test(e.value); }), log);
+      });
+    },
+
+    // A login the server ended (logged out from the account page) leads to the login again.
+    function loginEnded() {
+      return post("/_mock/reset").then(function () {
+        return loadApp(undefined, undefined, { server: { token: "tok-ended" } });
+      }).then(function () {
+        return until(function () { return shown("login"); }, "the login again");
+      }).then(function () {
+        check("no error dialog on the way", !shown("dialog"));
+        var saved = JSON.parse(localStorage.getItem("streamiso.servers"));
+        check("the ended login is forgotten", saved[0].token === "", saved);
+      });
+    },
+
+    // Every call carries the login; covers, which <img> loads without headers, carry the media token.
+    function loginOnEveryCall() {
+      return toCatalog().then(function () { return openDisc(DVD_PLAIN); }).then(function () {
+        return press("stop");
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(actions).then(function (log) {
+        check("no call was refused", !hasAction(log, "refused"), log.filter(function (e) { return e.action === "refused"; }));
+        check("the disc opened and closed in the session", hasAction(log, "play") && hasAction(log, "stop"), log);
+        var cover = discCard(DVD_PLAIN).querySelector("img");
+        check("covers carry the media token", /[?&]t=m1$/.test(cover.getAttribute("data-src")), cover.getAttribute("data-src"));
+        return until(function () { return cover.naturalWidth > 0; }, "the cover", 4000).then(function () { return true; }, function () { return false; });
+      }).then(function (loaded) {
+        check("and the server sends them", loaded);
+      });
+    },
+
+    // The server's form: its address, checked before it is kept; from the library through Switch server.
+    function serverForm() {
+      return toCatalog().then(function () {
+        return pressAll(["up", "up", "up", "right"]);  // the eye button, then Switch server
+      }).then(function () {
+        check("right in the header reaches Switch server", active().id === "catalog-settings", active().id);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("servers") && /Online/.test($("servers-list").textContent); }, "the servers screen");
+      }).then(function () {
+        check("the server in use has the focus", active().getAttribute("data-id") === "mock-server", active().className);
+        check("it says who is logged in", /Logged in as Ana/.test(active().textContent), active().textContent);
+        return press("right");
+      }).then(function () {
+        check("right reaches Edit", active().getAttribute("data-act") === "edit");
+        return press("enter");
+      }).then(function () {
+        check("Edit opens the form with the address", shown("settings") && $("server-input").value === location.host, $("server-input").value);
+        check("Save has the focus", active().id === "settings-save", active().id);
+        S().focus.focus($("server-field"));
         return press("enter");
       }).then(function () {
         check("OK starts typing in the field", S().focus.isLocked() && active().id === "server-input", active().id);
@@ -913,74 +1054,58 @@
         check("down reaches the second address", active().id === "server2-field", active().id);
         return press("down");
       }).then(function () {
-        check("then the API key", active().id === "key-field", active().id);
-        return press("down");
-      }).then(function () {
         check("down reaches Save", active().id === "settings-save", active().id);
         return press("enter");
       }).then(function () {
         check("a bad address is refused", /does not look like/.test($("settings-message").textContent));
-        S().focus.focus($("server-field"));
+        $("server-input").value = "127.0.0.1:" + location.port;
         return press("enter");
       }).then(function () {
-        $("server-input").value = location.host;
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library at the new address");
+      }).then(function () {
+        var saved = JSON.parse(localStorage.getItem("streamiso.servers"));
+        check("the same server at another address keeps its login", saved.length === 1 && saved[0].first === "http://127.0.0.1:" + location.port &&
+          saved[0].token === "tok-test", saved);
+        check("the app talks to it", S().api.server() === "http://127.0.0.1:" + location.port, S().api.server());
+      });
+    },
+
+    // Remove: the TV forgets the server and logs out of it.
+    function removeServer() {
+      return toCatalog().then(function () {
+        S().servers.show();
+        return until(function () { return shown("servers") && doc().querySelector("#servers-list .server"); }, "the servers screen");
+      }).then(clearLog).then(function () {
+        return pressAll(["right", "right"]);
+      }).then(function () {
+        check("right twice reaches Remove", active().getAttribute("data-act") === "remove");
         return press("enter");
       }).then(function () {
-        S().focus.focus($("settings-save"));
+        check("it asks first", shown("dialog") && /Remove Mock server/.test($("dialog-title").textContent), $("dialog-title").textContent);
         return press("enter");
       }).then(function () {
-        return until(function () { return doc().querySelector(".card:focus"); }, "the catalog");
-      }).then(function () {
-        check("the address is stored", localStorage.getItem("streamiso.server") === location.origin, localStorage.getItem("streamiso.server"));
-        return pressAll(["up", "up", "up", "right", "enter"]);  // the eye button, then Settings
-      }).then(function () {
-        return until(function () { return shown("settings"); }, "settings from the catalog");
-      }).then(function () {
-        check("Settings shows the saved address", $("server-input").value === location.host, $("server-input").value);
-        return press("back");
-      }).then(function () {
-        return until(function () { return doc().querySelector(".card:focus"); }, "the catalog again");
-      }).then(function () {
-        check("Back leaves Settings without changing anything", localStorage.getItem("streamiso.server") === location.origin);
+        return until(function () { return !doc().querySelector("#servers-list .server"); }, "the server gone");
+      }).then(actions).then(function (log) {
+        check("it logs out on the server", hasAction(log, "logout"), log);
+        check("nothing is kept", localStorage.getItem("streamiso.servers") === null && localStorage.getItem("streamiso.current") === null);
       });
     },
 
     // The first address does not answer (nothing listens on port 9), so the app uses the second one.
     function secondAddress() {
       return post("/_mock/reset").then(function () {
-        return loadApp("http://127.0.0.1:9", undefined, { "streamiso.server2": location.origin });
+        return loadApp("http://127.0.0.1:9", undefined, { server: { second: location.origin } });
       }).then(function () {
         return until(function () { return doc().querySelector(".card:focus"); }, "the catalog from the second address", 15000);
       }).then(function () {
         check("the app talks to the second address", S().api.server() === location.origin, S().api.server());
         check("covers come from it too", discCard(DVD_PLAIN).querySelector("img").getAttribute("data-src").indexOf(location.origin) === 0);
-        return loadApp("http://127.0.0.1:9", undefined, { "streamiso.server2": location.origin, "streamiso.serverChoice": "first" });
+        return loadApp("http://127.0.0.1:9", undefined, { server: { second: location.origin, choice: "first" } });
       }).then(function () {
         return until(function () { return $("dialog") && !$("dialog").hidden; }, "the error with only the first address", 15000);
       }).then(function () {
         check("choosing the first address does not fall back", /Server unreachable/.test($("dialog-title").textContent), $("dialog-title").textContent);
         return press("back");
-      });
-    },
-
-    // A server with API_KEY refuses calls without it, and the app sends the key it was given.
-    function apiKey() {
-      return post("/_mock/reset").then(function () { return post("/_mock/set", { api_key: "k1" }); }).then(function () {
-        return loadApp(undefined, undefined, { "streamiso.key": "k1" });
-      }).then(function () {
-        return until(function () { return doc().querySelector(".card:focus"); }, "the catalog with the key");
-      }).then(function () {
-        return openDisc(DVD_PLAIN);
-      }).then(function () {
-        return actions();
-      }).then(function (log) {
-        check("the key goes with every call", !hasAction(log, "refused"), log);
-        return loadApp(undefined, undefined, { "streamiso.key": "wrong" });
-      }).then(function () {
-        return until(function () { return $("dialog") && !$("dialog").hidden; }, "the refusal");
-      }).then(function () {
-        check("a wrong key shows the server's answer", /API key/.test($("dialog-text").textContent), $("dialog-text").textContent);
-        return post("/_mock/set", { api_key: "" });
       });
     },
 
@@ -1023,7 +1148,7 @@
       }).then(function () {
         var titles = Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (el) { return el.textContent; });
         check("the library speaks Portuguese", titles[0] === "Continuar" && titles[1] === "DVDs" && titles[2] === "CDs de música", titles);
-        check("the page's own words too", $("catalog-settings").textContent === "Configurações" && doc().documentElement.lang === "pt-BR",
+        check("the page's own words too", $("catalog-settings").textContent === "Trocar servidor" && doc().documentElement.lang === "pt-BR",
           $("catalog-settings").textContent);
         check("and the buttons' names", doc().querySelector('[data-act="mute"]').getAttribute("aria-label") === "Sem som");
         check("a card's note", /Continuar em 42:15/.test(discCard(DVD_RESUME).textContent), discCard(DVD_RESUME).textContent);
@@ -1034,7 +1159,7 @@
 
   function finish() {
     print(failed.length ? "bad" : "ok", "DONE passed=" + passed + " failed=" + failed.length + (failed.length ? " :: " + failed.join(" | ") : ""));
-    localStorage.removeItem("streamiso.server");
+    ["streamiso.servers", "streamiso.current"].forEach(function (k) { localStorage.removeItem(k); });
   }
 
   function run(index) {
@@ -1047,7 +1172,7 @@
   }
 
   // pick() is pure, so it runs before the app has loaded.
-  localStorage.setItem("streamiso.server", location.origin);
+  ["streamiso.servers", "streamiso.current"].forEach(function (k) { localStorage.removeItem(k); });
   frame.onload = function () {
     frame.onload = null;
     window.__pick = frame.contentWindow.Streamiso.focus.pick;

@@ -7,7 +7,8 @@ for the player's stream page, on a different origin as the real one is. Every ti
     python tools/mock_server.py
     docker run --rm -p 8090:8090 -p 8091:8091 -v "$PWD:/repo:ro" python:3.12-slim python /repo/tools/mock_server.py
 
-Then open http://localhost:8090/app/ (server address: localhost:8090) or http://localhost:8090/tests/.
+Then open http://localhost:8090/app/ (server address: localhost:8090, user Ana, password secret) or
+http://localhost:8090/tests/.
 """
 import json
 import mimetypes
@@ -76,6 +77,11 @@ COLORS = ["#27496d", "#6d2e46", "#2e6d5b", "#6b5b2e", "#3f2e6d", "#6d4a2e"]
 lock = threading.Lock()
 state = {}
 log = []
+tokens = set()
+USER = {"id": 1, "name": "Ana", "admin": True, "jellyfin": False}
+MEDIA_TOKEN = "m1"
+# Calls an app makes before it has logged in, as on the real server.
+OPEN = ("/api/info", "/api/auth/token", "/api/quickconnect")
 
 
 RESUME = {d["id"]: d["resume"] for d in DISCS}  # what reset() puts back after a test forgets a position
@@ -90,8 +96,11 @@ def reset():
                   "stream_silent": False, "audio_blocked": True, "unlock_blocked": 0, "fail_start": 0, "film_length": 6300,
                   # a Blu-ray's time stays at 0 for this long after the start, as while its Java program starts
                   "bd_opening": 3.0, "bd_hold_until": 0.0,
-                  # API_KEY on the real server: when set, calls under /api/ (but covers) without it get 403
-                  "api_key": ""})
+                  # Quick Connect: the code an app is showing, and whether someone typed it
+                  "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False})
+    # The apps' logins. "tok-test" is the one the tests start with.
+    tokens.clear()
+    tokens.add("tok-test")
     del log[:]
 
 
@@ -227,9 +236,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        # Plays the part of API_KEY on the real server, which answers every origin (the key is not checked here).
+        # The real server answers every origin; only a login's token lets one do anything.
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-StreamISO-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.end_headers()
         self.wfile.write(body)
@@ -261,15 +270,21 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return False
 
-    def refuse_key(self, path):
-        key = state["api_key"]
-        if not key or not path.startswith("/api/") or path.startswith("/api/cover/"):
+    def token(self):
+        auth = self.headers.get("Authorization") or ""
+        return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
+    def refuse_login(self, path):
+        """Every call under /api/ needs a login's token, but those an app makes to log in. Covers also take the
+        media token in their URL (?t=), as <img> sends no header."""
+        if not path.startswith("/api/") or path.startswith(OPEN):
             return False
-        sent = self.headers.get("X-StreamISO-Key") or (re.search(r"[?&]key=([^&]*)", self.path) or [None, ""])[1]
-        if sent == key:
+        if self.token() in tokens:
+            return False
+        if path.startswith("/api/cover/") and re.search(r"[?&]t=" + MEDIA_TOKEN + r"(&|$)", self.path):
             return False
         log.append({"action": "refused", "value": path})
-        self.send_json(403, {"error": "Missing or wrong API key (API_KEY in the server's .env)"})
+        self.send_json(401, {"error": "Log in first", "code": "login_required"})
         return True
 
     def do_OPTIONS(self):
@@ -283,18 +298,31 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             if self.drop_if_down(path):
                 return
-            if self.refuse_key(path):
+            if self.refuse_login(path):
                 return
-            if path == "/api/discs":
+            if path == "/api/info":
+                self.send_json(200, {"product": "StreamISO", "version": "mock", "id": "mock-server", "name": "Mock server",
+                                     "setup_needed": state["setup_needed"], "jellyfin_login": state["jellyfin_login"]})
+            elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
-                self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [],
+                self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
                                      "media_dir": "/media", "tmdb": False, "playing": playing})
+            elif path.startswith("/api/quickconnect/"):
+                if path.rsplit("/", 1)[1] != state["qc_secret"]:
+                    self.send_json(404, {"error": "The Quick Connect request expired", "code": "no_such_request"})
+                elif not state["qc_authorized"]:
+                    self.send_json(200, {"authorized": False})
+                else:
+                    state.update({"qc_secret": None, "qc_authorized": False})
+                    self.send_json(200, dict(self.login("quick_connect"), authorized=True))
             elif path.startswith("/api/cover/"):
                 disc = find(path.rsplit("/", 1)[1])
                 self.send_bytes(200, cover_svg(disc).encode(), "image/svg+xml") if disc else self.send_json(404, {"error": "no disc"})
-            elif path == "/api/player":
-                self.send_json(200, self.player_info())
-            elif path == "/api/player/status":
+            elif path == "/api/sessions/main":
+                disc = state["disc"]
+                self.send_json(200, {"id": "main", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
+                                     "opened_by": None, "viewers": [], "player": self.player_info()})
+            elif path == "/api/sessions/main/status":
                 self.send_json(200, status())
             elif path == "/healthz":
                 self.send_json(200, {"ok": True, "version": "mock"})
@@ -310,6 +338,12 @@ class Handler(BaseHTTPRequestHandler):
                 if relative.endswith("/") or relative in ("app", "tests"):
                     relative = relative.rstrip("/") + "/index.html"
                 self.send_file(relative)
+
+    def login(self, how):
+        token = "tok-%d" % (len(tokens) + 1)
+        tokens.add(token)
+        log.append({"action": "login", "value": how})
+        return {"token": token, "user": USER, "media_token": MEDIA_TOKEN}
 
     def player_info(self):
         host = self.headers.get("Host", "localhost").split(":")[0]
@@ -329,9 +363,9 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             if self.drop_if_down(path):
                 return
-            if self.refuse_key(path):
+            if self.refuse_login(path):
                 return
-            match = re.match(r"^/api/play/([^/]+)$", path)
+            match = re.match(r"^/api/sessions/main/play/([^/]+)$", path)
             if match:
                 disc = find(match.group(1))
                 if not disc:
@@ -349,16 +383,34 @@ class Handler(BaseHTTPRequestHandler):
                 disc["resume"] = None
                 log.append({"action": "resume_clear", "value": disc["id"]})
                 self.send_json(200, {"ok": True})
-            elif path == "/api/stop":
+            elif path == "/api/auth/token":
+                if str(body.get("name", "")).strip().lower() == "ana" and body.get("password") == "secret":
+                    log.append({"action": "device", "value": body.get("device")})
+                    self.send_json(200, self.login("password"))
+                else:
+                    self.send_json(401, {"error": "Wrong name or password", "code": "wrong_login"})
+            elif path == "/api/auth/logout":
+                tokens.discard(self.token())
+                log.append({"action": "logout", "value": None})
+                self.send_json(200, {"ok": True})
+            elif path == "/api/quickconnect":
+                state.update({"qc_secret": "qc-%d" % int(time.time() * 1000), "qc_authorized": False})
+                log.append({"action": "quick_connect", "value": body.get("device")})
+                self.send_json(200, {"code": "123456", "secret": state["qc_secret"], "expires": int(time.time()) + 300})
+            elif path == "/api/sessions/main/stop":
                 state.update({"disc": None, "started": False})
                 log.append({"action": "stop", "value": None})
                 self.send_json(200, {"ok": True})
-            elif path == "/api/stream/hls":
+            elif path == "/api/sessions/main/hls":
                 log.append({"action": "plain_video", "value": None})
                 self.send_json(200, {"url": "/_mock/plain.m3u8"})
-            elif path == "/api/player/cmd":
+            elif path == "/api/sessions/main/command":
                 code, answer = command(body.get("action"), body.get("value"))
                 self.send_json(code, answer)
+            elif path == "/_mock/quick-connect":
+                # someone typed the code on their phone
+                state["qc_authorized"] = bool(state["qc_secret"])
+                self.send_json(200, {"ok": state["qc_authorized"]})
             elif path == "/_mock/reset":
                 reset()
                 self.send_json(200, {"ok": True})

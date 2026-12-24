@@ -4,6 +4,8 @@ window.Streamiso = window.Streamiso || {};
 (function (S) {
   "use strict";
 
+  S.version = "0.2.0";
+
   S.$ = function (id) { return document.getElementById(id); };
 
   // 65 -> "1:05", 3675 -> "1:01:15"
