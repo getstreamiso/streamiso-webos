@@ -104,12 +104,12 @@ Until StreamISO 0.7 the player was [Neko](https://github.com/m1k1o/neko), whose 
 the app had a client of its own for Neko's protocol. The current player does not speak that protocol, and the client
 was removed.
 
-The focus stays in the app, which takes it back whenever the stream's page asks for it. DVD menu moves go to `POST /api/player/cmd`.
+The focus stays in the app, which takes it back whenever the stream's page asks for it. DVD menu moves go to `POST /api/sessions/main/command`.
 
 ## Tested and not tested
 
 **Tested in a headless Chrome (GitHub Actions), against the simulated server:** focus movement, the rule for each key, the opening order
-(`resume_apply`, then `start`), the errors and the first launch, the second address, the API key and reconnecting a stream that stops.
+(`resume_apply`, then `start`), the errors and the first launch, the second address, logging in and reconnecting a stream that stops.
 
 **Tested against the real player, in Chromium 69 with H.264** (Electron 4, on a PC, with the same stream page and the
 same iframe code as the Samsung app): the page connects, says `video-ready` and `audio-state` within 2 seconds, and
@@ -134,3 +134,5 @@ after `play` shows a DVD at 854x480 with sound. The plain video has not been tri
     password: does the password keyboard open? Do the server's form's two columns fit the screen?
 12. **Reconnecting:** turn the server's network off for a moment during a film. The picture should come back without
     the disc starting over.
+13. **Splashes:** the logo when the app starts (its waves move, then it fades into the first screen), and a disc's
+    splash while it opens: is the blurred cover behind it smooth, or slow to draw on webOS before 5?

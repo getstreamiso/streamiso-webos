@@ -406,7 +406,7 @@
     show: function () {
       S.show("catalog");
       S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
-      return S.api.discs().then(load, showError);
+      return S.api.discs().then(load, showError).then(S.splashDone, S.splashDone);
     },
     seasonOf: seasonOf,
     isSeasonOpen: function () { return !!openKey; },

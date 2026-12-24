@@ -277,10 +277,57 @@
     S$("bar-caption").textContent = inBar ? active.getAttribute("aria-label") || "" : "";
   }
 
-  function showLoading(title, text) {
+  // The disc's splash: its cover, its name, and the steps of the opening until the disc starts. After that it
+  // only comes back with a note (a Blu-ray's program starting, the video reconnecting, VLC starting again).
+  function showLoading(text) {
     S$("loading").hidden = false;
-    S$("loading-title").textContent = title;
-    S$("loading-text").textContent = text || "";
+    note(text);
+    renderSteps();
+  }
+
+  function note(text) { S$("loading-text").textContent = text || ""; }
+
+  // What the splash shows of the disc: first what the library knows, then what the server says it opened.
+  function fillSplash(disc, info) {
+    info = info || {};
+    var cover = info.cover ? S.api.mediaUrl(info.cover) : S.api.coverUrl(disc);
+    var art = S$("splash-art");
+    if (art.getAttribute("src") !== cover) {
+      art.onload = function () { S$("loading").classList.add("has-art"); };
+      art.onerror = function () { S$("loading").classList.remove("has-art"); };
+      art.src = cover;
+      S$("splash-bg").style.backgroundImage = "url(\"" + cover.replace(/"/g, "%22") + "\")";
+    }
+    var fill = info.cover_fill !== undefined ? info.cover_fill : disc.cover_fill;
+    art.className = fill ? "fill" : "";
+    S$("loading").classList.toggle("cd", disc.kind === "cd");
+    S$("loading-title").textContent = info.name || info.title || disc.title || "";
+    S$("splash-details").textContent = splashDetails(disc, info);
+  }
+
+  function splashDetails(disc, info) {
+    var parts = [];
+    var artist = info.artist || disc.artist;
+    var year = info.year || disc.year;
+    var season = info.season !== undefined && info.season !== null ? info.season : disc.season;
+    var number = info.disc !== undefined && info.disc !== null ? info.disc : disc.disc;
+    if (artist) parts.push(artist);
+    if (season !== undefined && season !== null) parts.push(S.t("splash.season", { n: season }));
+    if (number !== undefined && number !== null) parts.push(S.t("splash.disc", { n: number }));
+    if (year) parts.push(String(year));
+    return parts.join(" \u00b7 ");
+  }
+
+  // The first step lasts until VLC answers with the disc open, the second until the video has arrived.
+  function renderSteps() {
+    var steps = S$("splash-steps");
+    steps.hidden = !session || session.started;
+    if (steps.hidden) return;
+    var at = !session.vlcUp ? 0 : !session.streamReady ? 1 : 2;
+    var items = steps.children;
+    for (var i = 0; i < items.length; i++) {
+      items[i].className = i < at ? "done" : i === at ? "now" : "";
+    }
   }
 
   function buildCd(info) {
@@ -369,7 +416,7 @@
     // with a word on why, until the disc's time moves (its first studio logo), or a minute at most.
     session.bdOpening = session.bluray;
     if (session.bdOpening) {
-      showLoading(session.disc.title, S.t("pl.bdOpening"));
+      showLoading(S.t("pl.bdOpening"));
       var opening = session;
       setTimeout(function () {
         if (opening !== session || !session.bdOpening) return;
@@ -403,8 +450,8 @@
       if (current.started && sentAt < current.lastCmd + STATUS_SETTLE_MS) return;
       if (st.state === "offline") {
         current.vlcUp = false;
-        if (current.started) showLoading(S.t("pl.vlcStarting"), current.disc.title);
-        else S$("loading-text").textContent = S.t("pl.vlcStarting");
+        if (current.started) showLoading(S.t("pl.vlcStarting"));
+        else { note(S.t("pl.vlcStarting")); renderSteps(); }
         return;
       }
       if (st.state === "idle") {
@@ -419,7 +466,7 @@
       if (wasMenu && !inMenu()) current.lastNav = 0;
       if (current.bdOpening && st.state === "playing" && st.time > 0) current.bdOpening = false;
       if (current.started) S$("loading").hidden = !current.bdOpening && !current.reconnecting;
-      else S$("loading-text").textContent = S.t(current.streamReady ? "pl.startingDisc" : "pl.connectingVideo");
+      else { note(current.streamReady ? S.t("pl.startingDisc") : ""); renderSteps(); }
       renderStatus();
       tryStart();
     }, function (err) {
@@ -437,6 +484,7 @@
 
   function startStream(info) {
     session.info = info;
+    fillSplash(session.disc, info);
     S$("bar-title").textContent = info.title || session.disc.title;
     if (session.kind === "cd") buildCd(info);
     var mode = S.stream.mode();
@@ -481,7 +529,7 @@
     if (current.stream) current.stream.close();
     current.stream = null;
     S$("stage").innerHTML = "";
-    showLoading(current.disc.title, S.t("pl.reconnecting", { reason: reason }));
+    showLoading(S.t("pl.reconnecting", { reason: reason }));
     function open(url) {
       if (current !== session) return;
       openStream(url);
@@ -520,6 +568,7 @@
       onReady: function () {
         if (!session) return;
         session.streamReady = true;
+        renderSteps();
         if (session.reconnecting) {
           session.reconnecting = false;
           clearTimeout(session.readyTimer);
@@ -595,7 +644,8 @@
         audible: null, barOpen: false, pop: null
       };
       document.body.classList.toggle("cd-mode", session.kind === "cd");
-      showLoading(S.t("pl.opening", { title: disc.title }), "");
+      fillSplash(disc);
+      showLoading("");
       S.focus.setScope(S$("sink"));
       S.tv.keepScreenOn(true);
       var current = session;

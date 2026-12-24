@@ -353,8 +353,11 @@ class Handler(BaseHTTPRequestHandler):
         if disc:
             info.update({"title": disc["title"], "id": disc["id"], "kind": disc["kind"], "format": disc.get("format"), "resume": bool(state["resume"] and disc["resume"]),
                          "resume_at": disc["resume"]["time"] if state["resume"] and disc["resume"] else None})
+            # What the server says of every disc, for the splash while it opens.
+            info.update({"name": disc["title"], "year": disc.get("year"), "season": disc.get("season"), "disc": disc.get("disc"),
+                         "cover": "/api/cover/" + disc["id"] + "?v=1", "cover_fill": bool(disc.get("cover_fill"))})
             if disc["kind"] == "cd":
-                info.update({"artist": disc["artist"], "cover": "/api/cover/" + disc["id"], "tracks": tracks_of(disc)})
+                info.update({"artist": disc["artist"], "tracks": tracks_of(disc)})
         return info
 
     def do_POST(self):
