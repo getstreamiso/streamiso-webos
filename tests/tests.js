@@ -919,7 +919,11 @@
     function firstRun() {
       var log0;
       return post("/_mock/reset").then(function () { return loadApp(""); }).then(function () {
-        return until(function () { return shown("servers") && $("found-status").textContent; }, "the servers screen");
+        // Until the search has ended: the status says "Searching…" for a moment first.
+        return until(function () {
+          var status = $("found-status").textContent;
+          return shown("servers") && status && status !== S().t("srv.searching");
+        }, "the servers screen, once the search has ended");
       }).then(function () {
         check("no server yet says so", shown("servers-none"));
         check("a PC cannot tell its address, so it cannot search", /did not tell its network address/.test($("found-status").textContent),
