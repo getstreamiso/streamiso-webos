@@ -111,6 +111,9 @@ at the top of the library, goes back to the servers: to open another one, add on
 (**Edit**), or **Remove** it (which also logs the TV out of it). Each server shows whether it answers and who is logged
 in there.
 
+While a disc opens, the TV shows its cover, its name and where the opening is: **Opening the disc**, then
+**Connecting the video**.
+
 If the video stops while a disc plays (the network or the server), the app opens the stream again by itself, without
 reopening the disc. If it keeps stopping, it says so and offers to try again.
 

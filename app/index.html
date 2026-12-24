@@ -7,6 +7,22 @@
 </head>
 <body>
 
+<!-- Shown while the app starts, until its first screen is ready (main.js). -->
+<div id="app-splash" aria-hidden="true">
+  <svg viewBox="20 20 290 360">
+    <defs><linearGradient id="splash-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset="1" stop-color="#f0a020"/></linearGradient></defs>
+    <circle cx="132" cy="200" r="94.7" fill="#0d0f1c" stroke="url(#splash-gold)" stroke-width="24.6"/>
+    <circle cx="132" cy="200" r="68.2" fill="none" stroke="#fff" stroke-opacity=".1" stroke-width="3.3"/>
+    <path d="M111.94 159.88 L111.94 240.12 L176.58 200 Z" fill="url(#splash-gold)" stroke="url(#splash-gold)" stroke-width="13.4" stroke-linejoin="round"/>
+    <g fill="none" stroke="url(#splash-gold)" stroke-linecap="round" stroke-width="13.4">
+      <path class="wave" d="M230.7 128.3 A122 122 0 0 1 230.7 271.7"/>
+      <path class="wave" d="M250.1 114.2 A146 146 0 0 1 250.1 285.8"/>
+      <path class="wave" d="M269.5 100.1 A170 170 0 0 1 269.5 299.9"/>
+    </g>
+  </svg>
+  <div class="name">Stream<b>ISO</b></div>
+</div>
+
 <section id="servers" class="screen" hidden>
   <img class="logo" src="img/logo.svg" alt="StreamISO">
   <h1 data-t="srv.title"></h1>
@@ -125,7 +141,19 @@
     </div>
     <ol id="cd-tracks" data-scroll></ol>
   </div>
-  <div id="loading"><div class="spinner"></div><div id="loading-title"></div><div id="loading-text" class="muted"></div></div>
+  <!-- The disc's splash while it opens: its cover, its name and where the opening is. -->
+  <div id="loading">
+    <div id="splash-bg"></div>
+    <div id="splash-body">
+      <img id="splash-art" alt="">
+      <div id="splash-info">
+        <div id="loading-title"></div>
+        <div id="splash-details" class="muted"></div>
+        <ol id="splash-steps"><li data-t="splash.opening"></li><li data-t="splash.connecting"></li></ol>
+        <div id="loading-text" class="muted"></div>
+      </div>
+    </div>
+  </div>
   <div id="sink" tabindex="-1" data-focusable></div>
   <div id="bar" hidden>
     <div id="bar-head"><div id="bar-title"></div><div id="bar-caption"></div></div>

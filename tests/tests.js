@@ -332,6 +332,9 @@
         return press("enter");
       }).then(function () {
         check("loading is shown while it opens", shown("loading"));
+        check("the splash has the disc's name", $("loading-title").textContent !== "", $("loading-title").textContent);
+        check("and its cover", $("splash-art").src.indexOf("/api/cover/" + DVD_RESUME) >= 0, $("splash-art").src);
+        check("and the steps of the opening", /now|done/.test($("splash-steps").children[0].className), $("splash-steps").children[0].className);
         check("the sink has the focus while loading", active().id === "sink", active().id);
         return until(function () { return !shown("loading"); }, "the disc to start");
       }).then(actions).then(function (log) {
@@ -899,9 +902,12 @@
         S().focus.focus(discCard(DVD_PLAIN));
         return press("enter");
       }).then(function () {
-        return until(function () { return /Connecting to the video/.test($("loading-text").textContent); }, "the message to change once VLC is up", 4000);
+        var steps = function () { return [].map.call($("splash-steps").children, function (li) { return li.className; }).join(","); };
+        return until(function () { return steps() === "done,now"; }, "the splash to move to the video once VLC is up", 4000).then(function () {
+          check("the VLC message goes away once VLC is up", !/VLC is starting/.test($("loading-text").textContent));
+          check("the disc is opened, the video is connecting", steps() === "done,now", steps());
+        });
       }).then(function () {
-        check("the VLC message goes away once VLC is up", !/VLC is starting/.test($("loading-text").textContent));
         return post("/_mock/set", { stream_silent: false });
       }).then(function () {
         return press("back");

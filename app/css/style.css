@@ -106,11 +106,50 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 /* The stream never takes the pointer or the focus: all input goes through the app. */
 #stage iframe { pointer-events: none; }
 #sink { position: absolute; left: 0; top: 0; width: 1px; height: 1px; outline: none; }
-#loading { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0c0f13; text-align: center; }
-#loading-title { font-size: 44px; font-weight: 600; margin-top: 34px; }
-.spinner { width: 90px; height: 90px; border: 9px solid #2b333d; border-top-color: #ffc83d; border-radius: 50%; -webkit-animation: spin 1s linear infinite; animation: spin 1s linear infinite; }
+/* The disc's splash: the cover blurred behind, the cover, the name, and the steps of the opening.
+   webOS before 5 (Chrome 38) only knows animations and filters with the -webkit- prefix. */
+#loading { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0f13; }
+#splash-bg { position: absolute; left: -100px; top: -100px; width: 2120px; height: 1280px; background-size: cover; background-position: center;
+  -webkit-filter: blur(60px) brightness(.45) saturate(1.3); filter: blur(60px) brightness(.45) saturate(1.3); opacity: 0; transition: opacity .6s; }
+#loading.has-art #splash-bg { opacity: 1; }
+#splash-body { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; }
+#splash-art { display: none; width: 480px; height: 720px; margin-right: 100px; object-fit: contain; border-radius: 18px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .65);
+  -webkit-animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; }
+#loading.has-art #splash-art { display: block; }
+#loading.cd #splash-art { height: 480px; }
+#splash-art.fill { object-fit: cover; }
+#splash-info { width: 760px; -webkit-animation: splash-rise .6s .1s ease-out both; animation: splash-rise .6s .1s ease-out both; }
+#loading-title { font-size: 66px; font-weight: 600; line-height: 1.12; max-height: 230px; overflow: hidden; }
+#splash-details { margin-top: 10px; font-size: 34px; }
+#splash-steps { margin: 48px 0 0; padding: 0; list-style: none; font-size: 32px; }
+#splash-steps li { display: flex; align-items: center; margin-bottom: 20px; color: #6f7a87; }
+#splash-steps li:before { content: ""; flex: none; width: 34px; height: 34px; margin-right: 22px; border: 4px solid #3f4853; border-radius: 50%; box-sizing: border-box; }
+#splash-steps li.now { color: #fff; }
+#splash-steps li.now:before { border-color: #ffc83d rgba(255, 200, 61, .25) rgba(255, 200, 61, .25);
+  -webkit-animation: spin 1s linear infinite; animation: spin 1s linear infinite; }
+#splash-steps li.done { color: #a4b0bd; }
+#splash-steps li.done:before { background: #ffc83d; border-color: #ffc83d; }
+#loading-text { min-height: 40px; margin-top: 16px; font-size: 28px; }
 @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
 @keyframes spin { to { transform: rotate(360deg); } }
+@-webkit-keyframes splash-pop { from { opacity: 0; -webkit-transform: scale(.88); } }
+@keyframes splash-pop { from { opacity: 0; transform: scale(.88); } }
+@-webkit-keyframes splash-rise { from { opacity: 0; -webkit-transform: translateY(14px); } }
+@keyframes splash-rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* The app's splash, while it starts */
+#app-splash { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 20; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #1b2140 0%, #0d0f1c 70%); transition: opacity .4s; }
+#app-splash.gone { opacity: 0; }
+#app-splash svg { width: 300px; height: 372px; -webkit-animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; animation: splash-pop .6s cubic-bezier(.2, .9, .3, 1.2) both; }
+#app-splash .wave { -webkit-animation: splash-wave 1.4s ease-in-out infinite; animation: splash-wave 1.4s ease-in-out infinite; }
+#app-splash .wave:nth-child(2) { -webkit-animation-delay: .18s; animation-delay: .18s; }
+#app-splash .wave:nth-child(3) { -webkit-animation-delay: .36s; animation-delay: .36s; }
+#app-splash .name { margin-top: 40px; font-size: 64px; font-weight: 700; color: #fff; -webkit-animation: splash-rise .6s .15s ease-out both; animation: splash-rise .6s .15s ease-out both; }
+#app-splash .name b { color: #f0b429; }
+@-webkit-keyframes splash-wave { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
+@keyframes splash-wave { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
 #bar { position: absolute; left: 0; bottom: 0; width: 1920px; padding: 90px 70px 44px; background: linear-gradient(to top, rgba(6, 8, 10, .95) 65%, rgba(6, 8, 10, 0)); }
 #bar-head { display: flex; align-items: baseline; }
 #bar-title { flex: 1; min-width: 0; font-size: 40px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

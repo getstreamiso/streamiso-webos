@@ -7,11 +7,26 @@
 
   var SCREENS = ["servers", "settings", "login", "catalog", "player"];
   var current = null;
+  var startedAt = Date.now();
+  var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
 
   S.show = function (name) {
     if (current === "login" && name !== "login") S.login.leave();
     current = name;
     SCREENS.forEach(function (id) { S.$(id).hidden = id !== name; });
+    // The library lifts the splash itself, once its covers are there.
+    if (name !== "catalog") S.splashDone();
+  };
+
+  // The app's splash stays a moment, so it does not only flash, then fades out.
+  S.splashDone = function () {
+    var splash = S.$("app-splash");
+    if (!splash || splash.getAttribute("data-leaving")) return;
+    splash.setAttribute("data-leaving", "1");
+    setTimeout(function () {
+      splash.className = "gone";
+      setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, SPLASH_FADE_MS);
+    }, Math.max(0, SPLASH_MIN_MS - (Date.now() - startedAt)));
   };
   S.currentScreen = function () { return current; };
 
