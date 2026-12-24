@@ -7,28 +7,33 @@
   var editing = null;  // the field being typed in
   var choice = "auto";
 
-  var ROUTES = { iframe: "WebRTC, stream page in an iframe", plain: "plain video (HLS)", none: "none" };
   var PREFERENCES = ["auto", "plain", "webrtc"];
-  var PREFERENCE_NAMES = { auto: "Automatic", plain: "Plain video", webrtc: "WebRTC" };
-  var CHOICE_NAMES = { auto: "Automatic", first: "Address", second: "Second address" };
 
   function input(id) { return S.$(id); }
 
+  function routeName(mode) { return S.t(mode === "iframe" ? "diag.iframe" : mode === "plain" ? "diag.plain" : "diag.none"); }
+
   function diagnostics() {
-    var lines = ["App version  0.1.0", "Engine       " + navigator.userAgent];
-    lines.push("WebRTC       " + (typeof window.RTCPeerConnection === "function" ? "available" : "not available in this engine"));
-    lines.push("Video route  " + ROUTES[S.stream.mode()]);
-    lines.push("Server       " + (S.api.server() || "none yet"));
-    lines.push("Screen       window " + window.innerWidth + "x" + window.innerHeight + ", screen " + screen.width + "x" +
-      screen.height + ", pixel ratio " + window.devicePixelRatio + ", scale " + (document.documentElement.style.zoom || "1"));
-    return lines.join("\n");
+    var mode = S.stream.mode();
+    var rows = [
+      ["diag.version", "0.1.0"],
+      ["diag.engine", navigator.userAgent],
+      ["diag.webrtc", S.t(typeof window.RTCPeerConnection === "function" ? "diag.webrtcYes" : "diag.webrtcNo")],
+      ["diag.route", routeName(mode)],
+      ["diag.server", S.api.server() || S.t("diag.noServer")],
+      ["diag.screen", S.t("diag.screenText", { w: window.innerWidth, h: window.innerHeight, sw: screen.width, sh: screen.height,
+        ratio: window.devicePixelRatio, scale: document.documentElement.style.zoom || "1" })]
+    ];
+    var labels = rows.map(function (r) { return S.t(r[0]); });
+    var width = Math.max.apply(null, labels.map(function (l) { return l.length; })) + 2;
+    return rows.map(function (r, i) { return labels[i] + new Array(width - labels[i].length + 1).join(" ") + r[1]; }).join("\n");
   }
 
   function showChoices() {
     var preference = S.stream.preference();
-    S.$("settings-video").textContent = "Video: " + PREFERENCE_NAMES[preference] +
-      (preference === "auto" ? " (" + ROUTES[S.stream.mode()] + ")" : "");
-    S.$("settings-choice").textContent = "Use: " + CHOICE_NAMES[choice];
+    S.$("settings-video").textContent = S.t("set.videoChoice", { choice: S.t("video." + preference) }) +
+      (preference === "auto" ? " (" + routeName(S.stream.mode()) + ")" : "");
+    S.$("settings-choice").textContent = S.t("set.use", { choice: S.t("choice." + choice) });
     S.$("settings-diag").textContent = diagnostics();
   }
 
@@ -74,12 +79,12 @@
     var secondText = input("server2-input").value.trim();
     var second = secondText ? S.api.normalize(secondText) : "";
     var key = input("key-input").value.trim();
-    if (!first) return fail("That does not look like an address. Try 192.168.0.10:8080.");
-    if (secondText && !second) return fail("The second address does not look like an address. Try 100.101.102.103:8080.");
+    if (!first) return fail(S.t("set.badAddress"));
+    if (secondText && !second) return fail(S.t("set.badSecond"));
     if (choice === "second" && !second) choice = "auto";
     var list = choice === "first" || !second ? [first] : choice === "second" ? [second] : [first, second];
     message.className = "message ok";
-    message.textContent = "Connecting to " + list.join(" or ") + "...";
+    message.textContent = S.t("set.connecting", { list: list.join(S.t("set.or")) });
     var problems = [];
     function attempt(i) {
       if (i >= list.length) return fail(problems.join("\n"));
@@ -91,12 +96,12 @@
         onDone();
       }, function (err) {
         if (err.kind === "network") {
-          problems.push("No answer from " + list[i] + ". Check that StreamISO is running there.");
+          problems.push(S.t("set.noAnswer", { server: list[i] }));
           attempt(i + 1);
         } else if (err.status === 403) {
-          fail(list[i] + " refused the key: " + err.message + ".");
+          fail(S.t("set.refused", { server: list[i], error: S.errorText(err) }));
         } else {
-          fail("The server answered with an error: " + err.message);
+          fail(S.t("set.error", { error: S.errorText(err) }));
         }
       });
     }
@@ -154,7 +159,7 @@
       choice = saved.choice;
       message.textContent = "";
       showChoices();
-      S.$("settings-title").textContent = configured ? "Settings" : "Connect to your server";
+      S.$("settings-title").textContent = S.t(configured ? "set.title" : "set.connect");
       S.$("settings-back").hidden = !configured;
       S.show("settings");
       S.focus.setScope(S.$("settings"), configured ? S.$("settings-save") : S.$("server-field"));

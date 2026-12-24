@@ -40,6 +40,7 @@
 
   function start() {
     fitWindow();
+    S.translatePage();
     window.addEventListener("resize", fitWindow);
     window.addEventListener("load", fitWindow);
     setTimeout(fitWindow, 500);

@@ -72,7 +72,7 @@
   }
 
   // "Friends – Season 2", or just the name of a film on several discs.
-  function groupHeading(s) { return s.season === null ? s.name : s.name + " – Season " + s.season; }
+  function groupHeading(s) { return s.season === null ? s.name : S.t("cat.seasonHeading", { name: s.name, n: s.season }); }
 
   function byDiscNumber(a, b) {
     var da = seasonOf(a).disc, db = seasonOf(b).disc;
@@ -142,7 +142,7 @@
     if (disc.cover_fill) img.className = "fill";  // cropped to fill the space, as set in the editor
     cover.appendChild(img);
     cover.appendChild(element("span", "tag", disc.kind === "cd" ? "CD" : disc.format === "bluray" ? "Blu-ray" : "DVD"));
-    if (disc.watched) cover.appendChild(element("span", "seen", disc.kind === "cd" ? "Listened" : "Watched"));
+    if (disc.watched) cover.appendChild(element("span", "seen", S.t(disc.kind === "cd" ? "cat.listened" : "cat.watched")));
     if (disc.resume && disc.resume.pct) {
       var bar = element("span", "bar-resume");
       bar.style.width = Math.min(100, disc.resume.pct) + "%";
@@ -150,7 +150,7 @@
     }
     card.appendChild(cover);
     card.appendChild(element("span", "card-title", disc.title + discNumbers(disc)));
-    var note = disc.id === playing ? "Now open" : disc.resume ? "Continue at " + S.formatTime(disc.resume.time) : "";
+    var note = disc.id === playing ? S.t("cat.nowOpen") : disc.resume ? S.t("cat.continueAt", { time: S.formatTime(disc.resume.time) }) : "";
     card.appendChild(element("span", "card-resume", note));
 
     card.addEventListener("click", function () { open(disc); });
@@ -180,13 +180,13 @@
     img.setAttribute("data-src", S.api.coverUrl(first));
     if (first.cover_fill) img.className = "fill";
     cover.appendChild(img);
-    cover.appendChild(element("span", "tag", g.discs.length + " discs"));
-    if (watched) cover.appendChild(element("span", "seen", "Watched"));
+    cover.appendChild(element("span", "tag", S.t("cat.discs", { n: g.discs.length })));
+    if (watched) cover.appendChild(element("span", "seen", S.t("cat.watched")));
     card.appendChild(cover);
     card.appendChild(element("span", "card-title", g.name));
     var number = resumed && seasonOf(resumed).disc;
-    var note = open ? "Now open" : resumed ? "Continue" + (given(number) ? " disc " + number : "")
-      : g.season === null ? (first.year ? String(first.year) : "") : "Season " + g.season;
+    var note = open ? S.t("cat.nowOpen") : resumed ? (given(number) ? S.t("cat.continueDisc", { n: number }) : S.t("cat.continue"))
+      : g.season === null ? (first.year ? String(first.year) : "") : S.t("cat.season", { n: g.season });
     card.appendChild(element("span", "card-resume", note));
 
     card.addEventListener("click", function () { openSeason(g.key); });
@@ -201,7 +201,7 @@
     S.$("detail-title").textContent = groupHeading(g);
     var meta = [];
     if (first.year) meta.push(first.year);
-    meta.push(g.discs.length + " discs" + (seen && seen < g.discs.length ? ", " + seen + " watched" : ""));
+    meta.push(S.t(seen && seen < g.discs.length ? "cat.discsWatched" : "cat.discs", { n: g.discs.length, seen: seen }));
     if (first.genres && first.genres.length) meta.push(first.genres.join(", "));
     S.$("detail-meta").textContent = meta.join("  ·  ");
     S.$("detail-text").textContent = first.synopsis || "";
@@ -213,7 +213,7 @@
     var meta = [];
     if (disc.artist) meta.push(disc.artist);
     if (disc.year) meta.push(disc.year);
-    if (disc.kind === "cd" && disc.track_count) meta.push(disc.track_count + " tracks");
+    if (disc.kind === "cd" && disc.track_count) meta.push(S.t("cat.tracks", { n: disc.track_count }));
     if (disc.genres && disc.genres.length) meta.push(disc.genres.join(", "));
     S.$("detail-meta").textContent = meta.join("  ·  ");
     S.$("detail-text").textContent = disc.synopsis || "";
@@ -223,12 +223,12 @@
     if (!disc.resume) { onOpen(disc, false); return; }
     S.dialog.show({
       title: disc.title,
-      text: "You stopped at " + S.formatTime(disc.resume.time) + ".",
+      text: S.t("cat.stoppedAt", { time: S.formatTime(disc.resume.time) }),
       buttons: [
-        { label: "Continue", action: function () { onOpen(disc, true); } },
-        { label: "Start over", action: function () { onOpen(disc, false); } },
+        { label: S.t("cat.continue"), action: function () { onOpen(disc, true); } },
+        { label: S.t("cat.startOver"), action: function () { onOpen(disc, false); } },
         // leaves "Continue watching"; the catalog reloads with the focus on the disc in its own section
-        { label: "Remove from Continue", action: function () {
+        { label: S.t("cat.removeContinue"), action: function () {
           lastId = disc.id;
           S.api.clearResume(disc.id).then(S.catalog.show, S.catalog.show);
         } }
@@ -289,10 +289,10 @@
   function seenLabel() {
     var hasCd = false, hasDvd = false;
     (data ? data.discs : []).forEach(function (d) { if (d.kind === "cd") hasCd = true; else hasDvd = true; });
-    var word = hasCd && !hasDvd ? "listened" : hasCd ? "played" : "watched";
+    var word = hasCd && !hasDvd ? "Listened" : hasCd ? "Played" : "Watched";
     var btn = S.$("catalog-seen");
     // says what is on screen: "Hide watched" (on) while they are hidden, "Show watched" while shown
-    btn.querySelector(".lbl").textContent = (showSeen ? "Show " : "Hide ") + word;
+    btn.querySelector(".lbl").textContent = S.t((showSeen ? "cat.show" : "cat.hide") + word);
     btn.setAttribute("aria-pressed", showSeen ? "false" : "true");
   }
 
@@ -316,18 +316,16 @@
     var rest = discs.filter(function (d) { return !d.resume || grouped[d.id]; });
     var onlyCd = progress.every(function (d) { return d.kind === "cd"; });
     var anyCd = progress.some(function (d) { return d.kind === "cd"; });
-    addSection(list, onlyCd ? "Continue listening" : anyCd ? "Continue" : "Continue watching", progress, data.playing);
+    addSection(list, S.t(onlyCd ? "cat.continueListening" : anyCd ? "cat.continue" : "cat.continueWatching"), progress, data.playing);
     var hidden = 0;
-    [["DVDs", function (d) { return d.kind !== "cd"; }], ["Music CDs", function (d) { return d.kind === "cd"; }]].forEach(function (s) {
+    [[S.t("cat.dvds"), function (d) { return d.kind !== "cd"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
       var items = collapse(rest.filter(s[1]));
       var visible = items.filter(function (it) { return !seenHidden(it); });
       hidden += items.length - visible.length;
       addSection(list, s[0], visible, data.playing);
     });
     if (discs.length && !list.querySelector(".card")) {
-      list.appendChild(element("div", "empty", hidden
-        ? "Everything here has been played already. Press the eye button above to show it."
-        : "No discs found. Add images to the media folders on the server."));
+      list.appendChild(element("div", "empty", S.t(hidden ? "cat.allPlayed" : "cat.empty")));
     }
   }
 
@@ -354,7 +352,7 @@
       }
     }
     if (!data.discs.length) {
-      list.appendChild(element("div", "empty", "No discs found. Add images to the media folders on the server."));
+      list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
     if (!list.querySelector(".card")) {
       ["detail-title", "detail-meta", "detail-text"].forEach(function (id) { S.$(id).textContent = ""; });
@@ -386,13 +384,11 @@
   function showError(err) {
     S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
     S.dialog.show({
-      title: err.kind === "network" ? "Server unreachable" : "The server answered with an error",
-      text: err.kind === "network"
-        ? "No answer from " + S.api.server() + ".\nCheck that StreamISO is running, or add a second address in Settings."
-        : err.message,
+      title: S.t(err.kind === "network" ? "cat.unreachable" : "cat.serverError"),
+      text: err.kind === "network" ? S.t("cat.unreachableText", { server: S.api.server() }) : S.errorText(err),
       buttons: [
-        { label: "Try again", action: function () { S.catalog.show(); } },
-        { label: "Settings", action: onSettings }
+        { label: S.t("tryAgain"), action: function () { S.catalog.show(); } },
+        { label: S.t("settings"), action: onSettings }
       ],
       onBack: function () { S.tv.exit(); }
     });

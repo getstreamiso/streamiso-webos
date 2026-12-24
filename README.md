@@ -110,6 +110,8 @@ Press OK on a field to type, then choose **Save and connect**. The app remembers
 If the video stops while a disc plays (the network or the server), the app opens the stream again by itself, without
 reopening the disc. If it keeps stopping, it says so and offers to try again.
 
+The app speaks Portuguese on a TV set to Portuguese, and English otherwise.
+
 ## Using it away from home (Tailscale)
 
 StreamISO has no login, so do not open its ports on your router. To reach the server from another place, use

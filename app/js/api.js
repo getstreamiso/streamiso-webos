@@ -36,10 +36,12 @@
     return match[1].toLowerCase() + match[2] + (match[3] || ":8080");
   }
 
-  function ApiError(kind, message, status) {
+  function ApiError(kind, message, status, code, params) {
     this.kind = kind;  // "network" (no answer) or "http" (an error answer)
     this.message = message;
     this.status = status || 0;
+    this.code = code || "";  // the server's code for it, such as "wrong_login" (S.errorText translates it)
+    this.params = params || null;
   }
 
   // The server refuses calls from other origins (this app runs from file://) unless they carry its API_KEY.
@@ -56,7 +58,7 @@
     return fetch(base + path, options).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (data) {
         clearTimeout(timer);
-        if (!res.ok) throw new ApiError("http", data.error || "HTTP " + res.status, res.status);
+        if (!res.ok) throw new ApiError("http", data.error || "HTTP " + res.status, res.status, data.code, data.params);
         return data;
       });
     }, function () {

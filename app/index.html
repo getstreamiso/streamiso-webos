@@ -11,38 +11,38 @@
   <img class="logo" src="img/logo.svg" alt="StreamISO">
   <div class="columns">
   <div class="column">
-  <h1 id="settings-title">Connect to your server</h1>
-  <p class="muted">The address of your StreamISO server, for example 192.168.0.10:8080. Press OK to type.</p>
-  <label class="label" for="server-input">Address</label>
+  <h1 id="settings-title"></h1>
+  <p class="muted" data-t="set.intro"></p>
+  <label class="label" for="server-input" data-t="set.address"></label>
   <div id="server-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="server-input">
     <input id="server-input" type="url" tabindex="-1" autocomplete="off" spellcheck="false">
   </div>
-  <label class="label" for="server2-input">Second address (optional), such as the server's Tailscale address</label>
+  <label class="label" for="server2-input" data-t="set.second"></label>
   <div id="server2-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="server2-input">
     <input id="server2-input" type="url" tabindex="-1" autocomplete="off" spellcheck="false">
   </div>
-  <label class="label" for="key-input">API key: API_KEY in the server's .env (empty if it has none)</label>
+  <label class="label" for="key-input" data-t="set.key"></label>
   <div id="key-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="key-input">
     <input id="key-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" autocapitalize="off">
   </div>
   <p id="settings-message" class="message" role="status"></p>
   <div class="row">
-    <button id="settings-save" type="button" class="btn" tabindex="-1" data-focusable data-act="save">Save and connect</button>
-    <button id="settings-back" type="button" class="btn" tabindex="-1" data-focusable data-act="cancel">Back</button>
+    <button id="settings-save" type="button" class="btn" tabindex="-1" data-focusable data-act="save" data-t="set.save"></button>
+    <button id="settings-back" type="button" class="btn" tabindex="-1" data-focusable data-act="cancel" data-t="back"></button>
   </div>
   </div>
   <div class="column side">
-  <h2>Server</h2>
-  <p class="muted">Automatic tries the address first, then the second one. Press OK to change.</p>
+  <h2 data-t="set.server"></h2>
+  <p class="muted" data-t="set.choiceHelp"></p>
   <div class="row">
     <button id="settings-choice" type="button" class="btn" tabindex="-1" data-focusable data-act="choice"></button>
   </div>
-  <h2>Video</h2>
-  <p class="muted">Automatic uses WebRTC, and plain video on TVs whose WebRTC cannot connect. Plain video arrives a few seconds late. Press OK to change.</p>
+  <h2 data-t="set.video"></h2>
+  <p class="muted" data-t="set.videoHelp"></p>
   <div class="row">
     <button id="settings-video" type="button" class="btn" tabindex="-1" data-focusable data-act="video"></button>
   </div>
-  <h2>About this TV</h2>
+  <h2 data-t="set.about"></h2>
   <pre id="settings-diag" class="diag"></pre>
   </div>
   </div>
@@ -60,9 +60,9 @@
     <button id="catalog-seen" type="button" class="btn" tabindex="-1" data-focusable aria-pressed="false">
       <svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.3 8.6 1 12c1.3 3.4 5.5 7 11 7s9.7-3.6 11-7c-1.3-3.4-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
       <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.4-3.4A12 12 0 0 1 12 19c-5.5 0-9.7-3.6-11-7a12.6 12.6 0 0 1 4.2-5.3L2.3 3.7zM12 5c5.5 0 9.7 3.6 11 7a12.4 12.4 0 0 1-3.3 4.6l-3.3-3.3A4.5 4.5 0 0 0 10.7 7.6L8.3 5.2C9.5 5.1 10.7 5 12 5zm-4.4 4.1A4.5 4.5 0 0 0 14.9 15.4l-1.5-1.5a2.5 2.5 0 0 1-3.3-3.3L7.6 9.1z"/></svg>
-      <span class="lbl">Show watched</span>
+      <span class="lbl"></span>
     </button>
-    <button id="catalog-settings" type="button" class="btn" tabindex="-1" data-focusable>Settings</button>
+    <button id="catalog-settings" type="button" class="btn" tabindex="-1" data-focusable data-t="settings"></button>
   </header>
   <main id="catalog-scroll" data-scroll><div id="catalog-list"></div></main>
 </section>
@@ -81,29 +81,29 @@
   <div id="sink" tabindex="-1" data-focusable></div>
   <div id="bar" hidden>
     <div id="bar-head"><div id="bar-title"></div><div id="bar-caption"></div></div>
-    <div id="progress" tabindex="-1" data-focusable data-act="commit" aria-label="Seek: left and right"><div id="progress-fill"></div></div>
+    <div id="progress" tabindex="-1" data-focusable data-act="commit" data-t-label="pl.seek"><div id="progress-fill"></div></div>
     <div id="bar-times" class="muted"><span id="time-now"></span><span id="bar-extra"></span><span id="time-left"></span></div>
     <div id="bar-buttons" class="row">
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="leave" aria-label="Back to library"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="leave" data-t-label="pl.backToLibrary"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
       <span class="sep"></span>
-      <button type="button" class="btn icon big" tabindex="-1" data-focusable data-act="toggle" id="btn-toggle" aria-label="Pause"></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="prev" id="btn-prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="back10" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="fwd10" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="next" id="btn-next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <button type="button" class="btn icon big" tabindex="-1" data-focusable data-act="toggle" id="btn-toggle" data-t-label="pl.pause"></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="prev" id="btn-prev" data-t-label="pl.previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12l8.5 6V6z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="back10" data-t-label="pl.back10"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="fwd10" data-t-label="pl.fwd10"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="next" id="btn-next" data-t-label="pl.next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
       <span class="sep"></span>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="voldown" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="mute" id="btn-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.4 2.4c.1-.2.1-.4.1-.6zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12a9 9 0 0 0-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3L3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.3c-.7.5-1.4.9-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2L21 19.7l-9-9zM12 4L9.9 6.1 12 8.2z"/></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="volup" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="voldown" data-t-label="pl.volDown"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="mute" id="btn-mute" data-t-label="pl.mute"><svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.4 2.4c.1-.2.1-.4.1-.6zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12a9 9 0 0 0-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3L3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.3c-.7.5-1.4.9-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2L21 19.7l-9-9zM12 4L9.9 6.1 12 8.2z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="volup" data-t-label="pl.volUp"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
       <span class="grow"></span>
-      <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" aria-label="Return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>Return</button>
-      <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="menu" aria-label="Disc menu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>Disc menu</button>
-      <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="audio" aria-label="Audio"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
-      <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="subs" aria-label="Subtitles"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4h-10v-2h10z"/></svg></button>
+      <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" data-t-label="pl.return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><span data-t="pl.return"></span></button>
+      <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="menu" data-t-label="pl.discMenu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span data-t="pl.discMenu"></span></button>
+      <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="audio" data-t-label="pl.audio"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
+      <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="subs" data-t-label="pl.subtitles"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4h-10v-2h10z"/></svg></button>
     </div>
   </div>
   <div id="pop" hidden><h3 id="pop-title"></h3><div id="pop-list"></div></div>
-  <div id="hint" hidden>Press any key to turn the sound on</div>
+  <div id="hint" hidden data-t="pl.soundHint"></div>
   <div id="osd" hidden></div>
 </section>
 
@@ -117,6 +117,7 @@
 
 <script src="js/compat.js"></script>
 <script src="js/util.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/api.js"></script>
 <script src="js/tv.js"></script>
 <script src="js/focus.js"></script>
