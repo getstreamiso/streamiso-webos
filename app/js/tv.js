@@ -46,14 +46,50 @@
       });
   }
 
+  // The TV's address on its network and its model, asked once at start. The TV answers within moments; what
+  // needs them waits for ready(), which gives up after READY_MS.
+  var address = "", model = "", pending = 0, waiting = [];
+  var READY_MS = 2000;
+  function answered() {
+    if (--pending > 0) return;
+    var list = waiting;
+    waiting = [];
+    list.forEach(function (f) { f(); });
+  }
+  function askTv() {
+    if (!hasWebOS() || pending) return;
+    pending = 2;
+    var keep = [];
+    keep.push(call("luna://com.webos.service.connectionmanager/getStatus", {}, function (a) {
+      var wired = a.wired || {}, wifi = a.wifi || {};
+      address = (wired.state === "connected" && wired.ipAddress) || (wifi.state === "connected" && wifi.ipAddress) ||
+        wired.ipAddress || wifi.ipAddress || "";
+      answered();
+    }));
+    keep.push(call("luna://com.webos.service.tv.systemproperty/getSystemInfo", { keys: ["modelName"] }, function (a) {
+      model = a.modelName || "";
+      answered();
+    }));
+    setTimeout(function () { if (pending > 0) { pending = 1; answered(); } }, READY_MS);
+  }
+
   S.tv = {
     isTv: hasWebOS,
     keyName: function (e) { return KEYS[e.keyCode] || PC_KEYS[e.key] || null; },
     // Nothing to register on webOS. This only starts listening for the screen saver.
-    registerKeys: function () { watchScreenSaver(); },
+    registerKeys: function () { watchScreenSaver(); askTv(); },
     keepScreenOn: function (on) {
       keepOn = !!on;
       watchScreenSaver();
+    },
+    // The TV's address on its network, such as 192.168.0.23, or "" when it cannot tell (on a PC).
+    localAddress: function () { return address; },
+    // The TV's model, such as 43UN7000PUB, or "".
+    model: function () { return model; },
+    // Calls back once the TV has told its address and model (at once on a PC).
+    ready: function (callback) {
+      if (pending > 0) waiting.push(callback);
+      else callback();
     },
     exit: function () {
       S.tv.exited = true;

@@ -7,6 +7,58 @@
 </head>
 <body>
 
+<section id="servers" class="screen" hidden>
+  <img class="logo" src="img/logo.svg" alt="StreamISO">
+  <h1 data-t="srv.title"></h1>
+  <p class="muted" data-t="srv.intro"></p>
+  <div id="servers-scroll" data-scroll>
+    <div id="servers-list"></div>
+    <p id="servers-none" class="muted" data-t="srv.none" hidden></p>
+    <div class="row servers-actions">
+      <button id="servers-add" type="button" class="btn" tabindex="-1" data-focusable data-act="add" data-t="srv.add"></button>
+      <button id="servers-search" type="button" class="btn" tabindex="-1" data-focusable data-act="search" data-t="srv.search"></button>
+    </div>
+    <h2 id="found-title" data-t="srv.found" hidden></h2>
+    <p id="found-status" class="muted"></p>
+    <div id="found-list"></div>
+  </div>
+</section>
+
+<section id="login" class="screen" hidden>
+  <img class="logo" src="img/logo.svg" alt="StreamISO">
+  <h1 id="login-title"></h1>
+  <p id="login-address" class="muted"></p>
+  <p id="login-setup" class="message" hidden></p>
+  <div id="login-forms" class="columns">
+    <div class="column qc">
+      <h2 data-t="login.qcTitle"></h2>
+      <p class="muted" data-t="login.qcHelp"></p>
+      <div id="qc-code"></div>
+      <p id="qc-link" class="muted"></p>
+      <p id="qc-status" class="muted"></p>
+    </div>
+    <div class="column side">
+      <h2 data-t="login.pwTitle"></h2>
+      <label class="label" for="name-input" data-t="login.name"></label>
+      <div id="name-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="name-input">
+        <input id="name-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" autocapitalize="off">
+      </div>
+      <label class="label" for="password-input" data-t="login.password"></label>
+      <div id="password-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="password-input">
+        <input id="password-input" type="password" tabindex="-1" autocomplete="off">
+      </div>
+      <p id="login-jellyfin" class="muted" data-t="login.jellyfin" hidden></p>
+      <p id="login-message" class="message" role="status"></p>
+      <div class="row">
+        <button id="login-go" type="button" class="btn" tabindex="-1" data-focusable data-act="login" data-t="login.go"></button>
+      </div>
+    </div>
+  </div>
+  <div class="row">
+    <button id="login-back" type="button" class="btn" tabindex="-1" data-focusable data-act="cancel" data-t="back"></button>
+  </div>
+</section>
+
 <section id="settings" class="screen" hidden>
   <img class="logo" src="img/logo.svg" alt="StreamISO">
   <div class="columns">
@@ -21,15 +73,13 @@
   <div id="server2-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="server2-input">
     <input id="server2-input" type="url" tabindex="-1" autocomplete="off" spellcheck="false">
   </div>
-  <label class="label" for="key-input" data-t="set.key"></label>
-  <div id="key-field" class="field" tabindex="-1" data-focusable data-act="edit" data-input="key-input">
-    <input id="key-input" type="text" tabindex="-1" autocomplete="off" spellcheck="false" autocapitalize="off">
-  </div>
   <p id="settings-message" class="message" role="status"></p>
   <div class="row">
     <button id="settings-save" type="button" class="btn" tabindex="-1" data-focusable data-act="save" data-t="set.save"></button>
     <button id="settings-back" type="button" class="btn" tabindex="-1" data-focusable data-act="cancel" data-t="back"></button>
   </div>
+  <h2 data-t="set.about"></h2>
+  <pre id="settings-diag" class="diag"></pre>
   </div>
   <div class="column side">
   <h2 data-t="set.server"></h2>
@@ -42,8 +92,6 @@
   <div class="row">
     <button id="settings-video" type="button" class="btn" tabindex="-1" data-focusable data-act="video"></button>
   </div>
-  <h2 data-t="set.about"></h2>
-  <pre id="settings-diag" class="diag"></pre>
   </div>
   </div>
 </section>
@@ -62,7 +110,7 @@
       <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.3 3.7 3.7 2.3l18 18-1.4 1.4-3.4-3.4A12 12 0 0 1 12 19c-5.5 0-9.7-3.6-11-7a12.6 12.6 0 0 1 4.2-5.3L2.3 3.7zM12 5c5.5 0 9.7 3.6 11 7a12.4 12.4 0 0 1-3.3 4.6l-3.3-3.3A4.5 4.5 0 0 0 10.7 7.6L8.3 5.2C9.5 5.1 10.7 5 12 5zm-4.4 4.1A4.5 4.5 0 0 0 14.9 15.4l-1.5-1.5a2.5 2.5 0 0 1-3.3-3.3L7.6 9.1z"/></svg>
       <span class="lbl"></span>
     </button>
-    <button id="catalog-settings" type="button" class="btn" tabindex="-1" data-focusable data-t="settings"></button>
+    <button id="catalog-settings" type="button" class="btn" tabindex="-1" data-focusable data-t="srv.switch"></button>
   </header>
   <main id="catalog-scroll" data-scroll><div id="catalog-list"></div></main>
 </section>
@@ -123,7 +171,11 @@
 <script src="js/focus.js"></script>
 <script src="js/dialog.js"></script>
 <script src="js/stream.js"></script>
+<script src="js/fields.js"></script>
+<script src="js/discovery.js"></script>
 <script src="js/settings.js"></script>
+<script src="js/servers.js"></script>
+<script src="js/login.js"></script>
 <script src="js/catalog.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>

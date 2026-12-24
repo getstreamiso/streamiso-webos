@@ -1,11 +1,11 @@
-// The first screen on the first launch, and the Settings screen after that: the server's addresses and key.
+// The form for a server: its address, a second address for the same server (such as its Tailscale address) and
+// which of them to use, with how this TV plays the video and what it can do beside it. Saving checks that a StreamISO server answers there.
 (function (S) {
   "use strict";
 
-  var onDone = null;
-  var message;
-  var editing = null;  // the field being typed in
+  var editing = null;  // the server being changed, or null for a new one
   var choice = "auto";
+  var message;
 
   var PREFERENCES = ["auto", "plain", "webrtc"];
 
@@ -16,10 +16,11 @@
   function diagnostics() {
     var mode = S.stream.mode();
     var rows = [
-      ["diag.version", "0.1.0"],
+      ["diag.version", S.version],
       ["diag.engine", navigator.userAgent],
       ["diag.webrtc", S.t(typeof window.RTCPeerConnection === "function" ? "diag.webrtcYes" : "diag.webrtcNo")],
       ["diag.route", routeName(mode)],
+      ["diag.address", S.tv.localAddress() || S.t("diag.unknown")],
       ["diag.server", S.api.server() || S.t("diag.noServer")],
       ["diag.screen", S.t("diag.screenText", { w: window.innerWidth, h: window.innerHeight, sw: screen.width, sh: screen.height,
         ratio: window.devicePixelRatio, scale: document.documentElement.style.zoom || "1" })]
@@ -31,12 +32,13 @@
 
   function showChoices() {
     var preference = S.stream.preference();
-    S.$("settings-video").textContent = S.t("set.videoChoice", { choice: S.t("video." + preference) }) +
-      (preference === "auto" ? " (" + routeName(S.stream.mode()) + ")" : "");
+    // The route Automatic picked shows under About this TV.
+    S.$("settings-video").textContent = S.t("set.videoChoice", { choice: S.t("video." + preference) });
     S.$("settings-choice").textContent = S.t("set.use", { choice: S.t("choice." + choice) });
     S.$("settings-diag").textContent = diagnostics();
   }
 
+  // How this TV plays the video, for every server: Automatic, Plain video, WebRTC.
   function nextVideoChoice() {
     var at = PREFERENCES.indexOf(S.stream.preference());
     S.stream.setPreference(PREFERENCES[(at + 1) % PREFERENCES.length]);
@@ -50,130 +52,69 @@
     showChoices();
   }
 
-  function startEditing(field) {
-    S.focus.lock(true);
-    editing = field;
-    field.classList.add("editing");
-    input(field.getAttribute("data-input")).focus();
-  }
-
-  function stopEditing() {
-    if (!S.focus.isLocked() || !editing) return;
-    var field = editing, el = input(field.getAttribute("data-input"));
-    editing = null;
-    S.focus.lock(false);
-    field.classList.remove("editing");
-    if (document.activeElement === el) el.blur();
-    S.focus.focus(field);
-    showChoices();
-  }
-
   function fail(text) {
     message.className = "message";
     message.textContent = text;
   }
 
-  // Checks the addresses that will be used, then saves. With Automatic, one of the two answering is enough.
+  // Checks that a StreamISO server answers at the addresses that will be used, then saves it. With Automatic,
+  // one of the two answering is enough.
   function save() {
     var first = S.api.normalize(input("server-input").value);
     var secondText = input("server2-input").value.trim();
     var second = secondText ? S.api.normalize(secondText) : "";
-    var key = input("key-input").value.trim();
     if (!first) return fail(S.t("set.badAddress"));
     if (secondText && !second) return fail(S.t("set.badSecond"));
     if (choice === "second" && !second) choice = "auto";
     var list = choice === "first" || !second ? [first] : choice === "second" ? [second] : [first, second];
     message.className = "message ok";
     message.textContent = S.t("set.connecting", { list: list.join(S.t("set.or")) });
-    var problems = [];
-    function attempt(i) {
-      if (i >= list.length) return fail(problems.join("\n"));
-      S.api.discsFrom(list[i], key).then(function () {
-        S.api.save({ first: first, second: second, key: key, choice: choice, server: list[i] });
-        input("server-input").value = first;
-        input("server2-input").value = second;
-        message.textContent = "";
-        onDone();
-      }, function (err) {
-        if (err.kind === "network") {
-          problems.push(S.t("set.noAnswer", { server: list[i] }));
-          attempt(i + 1);
-        } else if (err.status === 403) {
-          fail(S.t("set.refused", { server: list[i], error: S.errorText(err) }));
-        } else {
-          fail(S.t("set.error", { error: S.errorText(err) }));
-        }
-      });
-    }
-    attempt(0);
+    var server = { first: first, second: second, choice: choice };
+    S.api.probe(server).then(function (r) {
+      message.textContent = "";
+      server.id = r.data.id || first;
+      server.name = r.data.name;
+      if (editing) {
+        server.previousId = editing.id;
+        // Another server at the same address: the old login is not its login.
+        server.dropLogin = server.id !== editing.id;
+      }
+      var saved = S.api.save(server, r.at);
+      S.app.connect(saved);
+    }, function (err) {
+      if (err.kind === "network") fail(list.map(function (at) { return S.t("set.noAnswer", { server: at }); }).join("\n"));
+      else if (err.code === "not_streamiso") fail(S.t("set.notStreamiso", { server: err.at || first }));
+      else fail(S.t("set.error", { error: S.errorText(err) }));
+    });
   }
 
   S.settings = {
     init: function () {
       message = S.$("settings-message");
-      showChoices();
-      // A field loses the focus when the viewer leaves it, and also when webOS shows its keyboard, because the
-      // app's window loses the focus then. Only leaving the field ends the editing, or the keyboard would close as
-      // soon as it opens. When only the window lost the focus, the field is still the active element.
-      ["server-input", "server2-input", "key-input"].forEach(function (id) {
-        input(id).addEventListener("blur", function () {
-          setTimeout(function () { if (editing && document.activeElement !== input(id)) stopEditing(); }, 0);
-        });
-      });
-      // The keyboard was closed (Back, or its own close key). The voice key closes it for a moment and opens it
-      // again, so this waits before ending the editing.
-      var keyboardOpen = false;
-      document.addEventListener("keyboardStateChange", function (e) {
-        keyboardOpen = !!(e.detail && e.detail.visibility);
-        if (keyboardOpen) return;
-        setTimeout(function () {
-          if (!keyboardOpen && editing && document.activeElement === input(editing.getAttribute("data-input")) &&
-              document.hasFocus()) stopEditing();
-        }, 1500);
-      });
+      S.fields.init(S.$("settings"), showChoices);
       S.$("settings").addEventListener("click", function (e) {
         var act = e.target.closest("[data-act]");
         if (!act) return;
         var name = act.getAttribute("data-act");
-        if (name === "edit") {
-          // The TV's keyboard opens when the input gets the focus, so it gets it only on purpose.
-          startEditing(act);
-        } else if (name === "save") {
-          save();
-        } else if (name === "video") {
-          nextVideoChoice();
-        } else if (name === "choice") {
-          nextServerChoice();
-        } else if (name === "cancel") {
-          S.settings.back();
-        }
+        if (name === "save") save();
+        else if (name === "choice") nextServerChoice();
+        else if (name === "video") nextVideoChoice();
+        else if (name === "cancel") S.settings.back();
       });
     },
-    show: function (done) {
-      onDone = done;
-      var saved = S.api.saved();
-      var configured = !!saved.first;
-      input("server-input").value = saved.first.replace(/^http:\/\//, "");
-      input("server2-input").value = saved.second.replace(/^http:\/\//, "");
-      input("key-input").value = saved.key;
-      choice = saved.choice;
+    // server: the one to change, or nothing to add one.
+    show: function (server) {
+      editing = server || null;
+      input("server-input").value = editing ? editing.first.replace(/^http:\/\//, "") : "";
+      input("server2-input").value = editing ? editing.second.replace(/^http:\/\//, "") : "";
+      choice = editing ? editing.choice : "auto";
       message.textContent = "";
       showChoices();
-      S.$("settings-title").textContent = S.t(configured ? "set.title" : "set.connect");
-      S.$("settings-back").hidden = !configured;
+      S.$("settings-title").textContent = editing ? S.t("set.edit", { name: editing.name || "StreamISO" }) : S.t("set.add");
       S.show("settings");
-      S.focus.setScope(S.$("settings"), configured ? S.$("settings-save") : S.$("server-field"));
+      S.focus.setScope(S.$("settings"), editing ? S.$("settings-save") : S.$("server-field"));
     },
-    back: function () {
-      if (S.api.saved().first) onDone();
-      else S.tv.exit();
-    },
-    // Keys while a field is being edited. The handler must not cancel them: the on-screen keyboard
-    // needs them.
-    handleEditingKey: function (e) {
-      var done = e.keyCode === 461 || e.keyCode === 13 || e.keyCode === 27;
-      if (done) stopEditing();
-    },
+    back: function () { S.servers.show(); },
     handleKey: function (name) {
       if (name === "back") S.settings.back();
       else if (name === "enter") S.focus.activate();
