@@ -217,7 +217,7 @@
       });
     },
     login: function (at, name, password) {
-      return request(at, "/api/auth/token", { name: name, password: password, device: deviceName() }, TIMEOUT_MS, "");
+      return request(at, "/api/auth/token", { username: name, password: password, device: deviceName() }, TIMEOUT_MS, "");
     },
     quickConnect: function (at) { return request(at, "/api/quickconnect", { device: deviceName() }, TIMEOUT_MS, ""); },
     quickConnectPoll: function (at, secret) {
