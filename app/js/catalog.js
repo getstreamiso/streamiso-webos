@@ -6,8 +6,7 @@
 
   var data = null;            // the last answer of /api/discs
   var lastId = null;          // the card that had the focus: a disc id, or a season's key
-  var openKey = null;         // the season being shown, if any
-  var gridScroll = 0;         // where the full grid was scrolled when the season opened
+  var openKey = null;         // the season whose discs show right after its card, if any
   var observer = null;
   var onOpen = null, onServers = null;
   // The "Hide watched" switch, on unless turned off. (It replaced "streamiso.showSeen", which is ignored, so
@@ -168,11 +167,12 @@
       if (d.id === playing) open = true;
     });
 
-    var card = element("button", "card dvd stack");
+    var card = element("button", "card dvd stack" + (g.key === openKey ? " open" : ""));
     card.type = "button";
     card.tabIndex = -1;
     card.setAttribute("data-focusable", "");
     card.setAttribute("data-group", g.key);
+    card.setAttribute("aria-expanded", g.key === openKey ? "true" : "false");
 
     var cover = element("span", "cover");
     var img = document.createElement("img");
@@ -181,6 +181,7 @@
     if (first.cover_fill) img.className = "fill";
     cover.appendChild(img);
     cover.appendChild(element("span", "tag", S.t("cat.discs", { n: g.discs.length })));
+    cover.appendChild(element("span", "unfold", "\u203a"));
     if (watched) cover.appendChild(element("span", "seen", S.t("cat.watched")));
     card.appendChild(cover);
     card.appendChild(element("span", "card-title", g.name));
@@ -189,7 +190,7 @@
       : g.season === null ? (first.year ? String(first.year) : "") : S.t("cat.season", { n: g.season });
     card.appendChild(element("span", "card-resume", note));
 
-    card.addEventListener("click", function () { openSeason(g.key); });
+    card.addEventListener("click", function () { toggleSeason(g.key); });
     card.addEventListener("focus", function () { showGroupDetail(g); });
     return card;
   }
@@ -241,7 +242,19 @@
     if (!items.length) return;
     list.appendChild(element("div", "section-title", title));
     var grid = element("div", "grid");
-    items.forEach(function (item) { grid.appendChild(item.discs ? buildGroup(item, playing) : buildCard(item, playing)); });
+    items.forEach(function (item) {
+      if (!item.discs) { grid.appendChild(buildCard(item, playing)); return; }
+      grid.appendChild(buildGroup(item, playing));
+      // an open season: its discs follow its card, coming out of it one after another
+      if (item.key === openKey) {
+        seasonDiscs(item.key).forEach(function (d, i) {
+          var card = buildCard(d, playing);
+          card.className += " in-group";
+          card.style.animationDelay = (i * 60) + "ms";
+          grid.appendChild(card);
+        });
+      }
+    });
     list.appendChild(grid);
   }
 
@@ -329,27 +342,21 @@
     }
   }
 
-  // The whole library, or the open season's discs.
+  // The library, with the open season's discs after its card.
   function render() {
     seenLabel();
     var list = S.$("catalog-list");
     list.innerHTML = "";
-    var season = openKey ? seasonDiscs(openKey) : [];
-    if (openKey && !season.length) openKey = null;  // its discs are gone, or have another season now
+    renderLibrary(list);
+    if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
     var again = null;
-    if (openKey) {
-      var s = seasonOf(season[0]);
-      addSection(list, groupHeading(s), season, data.playing);
-      again = lastId && list.querySelector(selector("data-id", lastId));
-    } else {
-      renderLibrary(list);
-      if (lastId) {
-        again = list.querySelector(selector("data-id", lastId)) || list.querySelector(selector("data-group", lastId));
-        // a disc that is now inside a season's card
-        var disc = !again && data.discs.filter(function (d) { return d.id === lastId; })[0];
-        var inSeason = disc && seasonOf(disc);
-        if (inSeason) again = list.querySelector(selector("data-group", inSeason.key));
-      }
+    if (lastId) {
+      again = list.querySelector(".in-group" + selector("data-id", lastId)) || list.querySelector(selector("data-id", lastId)) ||
+        list.querySelector(selector("data-group", lastId));
+      // a disc that is now inside a season's card
+      var disc = !again && data.discs.filter(function (d) { return d.id === lastId; })[0];
+      var inSeason = disc && seasonOf(disc);
+      if (inSeason) again = list.querySelector(selector("data-group", inSeason.key));
     }
     if (!data.discs.length) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
@@ -366,18 +373,19 @@
     render();
   }
 
-  function openSeason(key) {
-    gridScroll = S.$("catalog-scroll").scrollTop;
+  // A season's card opens its discs right after it (the focus on the first), or closes them (the focus back on it).
+  // Another season open closes first.
+  function toggleSeason(key) {
+    if (openKey === key) { closeSeason(); return; }
+    var discs = seasonDiscs(key);
     openKey = key;
-    lastId = null;
-    S.$("catalog-scroll").scrollTop = 0;
+    lastId = discs.length ? discs[0].id : key;
     render();
   }
 
   function closeSeason() {
     lastId = openKey;
     openKey = null;
-    S.$("catalog-scroll").scrollTop = gridScroll;
     render();
   }
 

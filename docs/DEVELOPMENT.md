@@ -55,7 +55,7 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 | Where | Arrows and OK | Back |
 |---|---|---|
 | Catalog | Move and open | Leave the app |
-| A season's discs | Move and open | Return to the catalog |
+| A season open in the grid | Move and open | Close the season (the focus back on its card) |
 | Servers | Move and open | Return to the library, or leave the app when no server is open |
 | A server's form, the login | Move, OK to type | Return to the servers |
 | DVD menu, bar closed | Go to the disc's menu | Open the bar |
@@ -65,7 +65,8 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 | CD | Move through the tracks and controls | Return to the catalog |
 
 - The discs of a TV season (`Show S02 D1`, or a season set in StreamISO's editor) form one card, as on StreamISO's web
-  page. OK opens the season's discs in disc order. Leaving a disc returns to its season.
+  page. OK opens the season's discs right after its card, in disc order, and the cards after it move on; OK on its card
+  again, or Back, closes them. Leaving a disc returns to its season, still open.
 - A DVD starts with the bar closed, so it never covers the disc's own menu. Info opens it, and so do Up or Down during a
   film and Back in a menu. The bar closes by itself after 6 seconds, and then the arrows go to the disc's menu again.
 - **Return** (Back during a film, or the Return button in the bar) asks StreamISO for the Root menu of the part of the
