@@ -249,10 +249,12 @@
         return press("enter");
       }).then(function () {
         check("OK opens the season", S().catalog.isSeasonOpen());
-        var title = doc().querySelector(".section-title").textContent;
-        check("the season view has the season's title", /Season 1$/.test(title), title);
-        var ids = Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card"), function (c) { return c.getAttribute("data-id"); });
-        check("the season lists its discs in disc order", JSON.stringify(ids) === JSON.stringify([SEASON_D1, SEASON_D2]), ids);
+        var group = doc().querySelector("[data-group]");
+        check("its card shows it is open", /\bopen\b/.test(group.className) && group.getAttribute("aria-expanded") === "true", group.className);
+        var after = [], next = group.nextElementSibling;
+        while (next && /\bin-group\b/.test(next.className)) { after.push(next.getAttribute("data-id")); next = next.nextElementSibling; }
+        check("its discs follow its card, in disc order", JSON.stringify(after) === JSON.stringify([SEASON_D1, SEASON_D2]), after);
+        check("the rest of the library stays", !!discCard(OTHER_SEASON));
         check("the first disc has the focus", cardId() === SEASON_D1, cardId());
         return press("right");
       }).then(function () {
