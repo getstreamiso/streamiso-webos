@@ -45,7 +45,8 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "The tag must look like v1.2.3"; exit 1; }
           jq --arg v "$VERSION" '.version = $v' app/appinfo.json > appinfo.tmp && mv appinfo.tmp app/appinfo.json
-          sed -i "s/App version  [0-9.]*/App version  $VERSION/" app/js/settings.js
+          sed -i "s/S.version = \"[0-9.]*\";/S.version = \"$VERSION\";/" app/js/util.js
+          grep -q "S.version = \"$VERSION\";" app/js/util.js || { echo "The version was not set in util.js"; exit 1; }
 
       - name: Package
         run: |
