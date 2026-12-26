@@ -27,8 +27,14 @@
   function clean(s) {
     return {
       id: String(s.id || s.address || ""), name: String(s.name || ""), address: String(s.address || ""),
-      token: String(s.token || ""), user: s.user && s.user.name ? { name: String(s.user.name), admin: !!s.user.admin } : null
+      token: String(s.token || ""), user: s.user && s.user.name ? userOf(s.user) : null
     };
+  }
+
+  // What the app keeps of a user: the name shown, whether an administrator, and the language chosen on the
+  // server ("en", "pt-BR"; "" for the TV's own, see i18n.js).
+  function userOf(u) {
+    return { name: String(u.name || ""), admin: !!u.admin, lang: u.lang === "en" || u.lang === "pt-BR" ? u.lang : "" };
   }
 
   var servers = [];
@@ -152,7 +158,7 @@
       var s = find(id);
       if (!s) return;
       s.token = answer.token;
-      s.user = answer.user ? { name: answer.user.name, admin: !!answer.user.admin } : null;
+      s.user = answer.user ? userOf(answer.user) : null;
       if (answer.media_token) mediaToken = answer.media_token;
       if (id === currentId) S.api.loginEnded = false;
       saveAll();
@@ -184,6 +190,19 @@
     quickConnect: function (at) { return request(at, "/api/quickconnect", { device: deviceName() }, TIMEOUT_MS, ""); },
     quickConnectPoll: function (at, secret) {
       return request(at, "/api/quickconnect/" + encodeURIComponent(secret), undefined, TIMEOUT_MS, "");
+    },
+
+    // The current server's user as it is now (GET /api/me): kept, so a name or language changed on the server
+    // shows here too.
+    me: function () {
+      return request(base, "/api/me").then(function (u) {
+        var s = current();
+        if (s && s.token && u && u.name) {
+          s.user = userOf(u);
+          saveAll();
+        }
+        return u;
+      });
     },
 
     // ---------------------------------------------------------------- the library and the player

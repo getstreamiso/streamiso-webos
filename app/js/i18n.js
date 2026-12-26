@@ -537,11 +537,25 @@
     }
   };
 
-  // The TV's language: Portuguese of any country reads the Brazilian words, anything else English.
-  // "streamiso.lang" in the storage chooses another, for trying the app (and for its tests).
+  // The language of the user logged in on the current server, as chosen on the server (kept by api.js), else the
+  // TV's: Portuguese of any country reads the Brazilian words, anything else English. "streamiso.lang" in the
+  // storage chooses another, for trying the app (and for its tests).
+  function userLanguage() {
+    try {
+      var current = localStorage.getItem("streamiso.current") || "";
+      var servers = JSON.parse(localStorage.getItem("streamiso.servers") || "[]") || [];
+      for (var i = 0; i < servers.length; i++) {
+        var s = servers[i];
+        if (s && (s.id || s.address) === current && s.token && s.user) return s.user.lang || "";
+      }
+    } catch (e) { /* storage is optional */ }
+    return "";
+  }
+
   function pickLanguage() {
     var wanted = "";
     try { wanted = localStorage.getItem("streamiso.lang") || ""; } catch (e) { /* storage is optional */ }
+    if (!wanted) wanted = userLanguage();
     if (!wanted) wanted = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
     return /^pt\b/i.test(wanted) ? "pt-BR" : "en";
   }
@@ -561,6 +575,8 @@
   };
   S.hasText = function (key) { return STRINGS.en[key] !== undefined; };
   S.language = function () { return lang; };
+  // The language the app should speak now: another one once the user's changed (see S.catalog.show).
+  S.wantedLanguage = pickLanguage;
 
   // An error of api.js: the server's code in the viewer's language, else the server's own words.
   S.errorText = function (err) {

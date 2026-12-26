@@ -127,7 +127,7 @@ def reset():
         d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
     state.clear()
     langs.clear()
-    state.update({"disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
+    state.update({"user_lang": "", "disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
                   "tick": time.time(), "volume": 80, "track": 0, "in_menu": True, "api_down": False,
                   "stream_silent": False, "audio_blocked": True, "unlock_blocked": 0, "fail_start": 0, "film_length": 6300,
                   # a Blu-ray's time stays at 0 for this long after the start, as while its Java program starts
@@ -406,6 +406,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/info":
                 self.send_json(200, {"product": "StreamISO", "version": "mock", "id": "mock-server", "name": "Mock server",
                                      "setup_needed": state["setup_needed"], "jellyfin_login": state["jellyfin_login"]})
+            elif path == "/api/me":
+                self.send_json(200, dict(USER, lang=state["user_lang"]))
             elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
@@ -462,7 +464,7 @@ class Handler(BaseHTTPRequestHandler):
         token = "tok-%d" % (len(tokens) + 1)
         tokens.add(token)
         log.append({"action": "login", "value": how})
-        return {"token": token, "user": USER, "media_token": MEDIA_TOKEN}
+        return {"token": token, "user": dict(USER, lang=state["user_lang"]), "media_token": MEDIA_TOKEN}
 
     def player_info(self):
         host = self.headers.get("Host", "localhost").split(":")[0]
