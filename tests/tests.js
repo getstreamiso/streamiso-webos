@@ -392,7 +392,7 @@
       var tab = function (k) { return doc().querySelector('#catalog-tabs [data-tab="' + k + '"]'); };
       var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
       return toCatalog().then(function () {
-        check("a tab for the favorites and each library", JSON.stringify(labels()) === '["Favorites","Everything","Films","Series","Music"]', labels());
+        check("a tab for the favorites and each library", JSON.stringify(labels()) === '["Favorites","Playlists","Everything","Films","Series","Music"]', labels());
         check("the first library is shown at first", tab("library:Everything").classList.contains("on") && S().catalog.tab() === "library:Everything");
         S().focus.focus(tab("library:Music"));
         return press("enter");
@@ -1249,6 +1249,135 @@
         return post("/_mock/set", { stream_silent: false });
       }).then(function () {
         return press("back");
+      });
+    },
+
+    // A CD has no picture: its splash connects the sound, not the video.
+    function cdConnectingSound() {
+      var steps = function () { return [].map.call($("splash-steps").children, function (li) { return li.className; }).join(","); };
+      return toCatalog().then(function () {
+        return post("/_mock/set", { stream_silent: true });
+      }).then(function () {
+        return toPage(CD_PLAIN).then(function () { return press("enter"); });
+      }).then(function () {
+        return until(function () { return steps() === "done,now"; }, "the CD's splash to connect", 4000);
+      }).then(function () {
+        check("a CD's splash connects the sound", $("splash-steps").children[1].textContent === "Connecting the sound",
+          $("splash-steps").children[1].textContent);
+        return post("/_mock/set", { stream_silent: false });
+      }).then(function () {
+        return press("back");
+      }).then(function () {
+        return backOnPage();
+      }).then(function () {
+        return toCatalog();
+      }).then(function () {
+        return post("/_mock/set", { stream_silent: true });
+      }).then(function () {
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
+      }).then(function () {
+        return until(function () { return steps() === "done,now"; }, "the DVD's splash to connect", 4000);
+      }).then(function () {
+        check("a DVD's still connects the video", $("splash-steps").children[1].textContent === "Connecting the video",
+          $("splash-steps").children[1].textContent);
+        return post("/_mock/set", { stream_silent: false });
+      }).then(function () {
+        return press("back");
+      });
+    },
+
+    // A CD's page has no tall picture to leave room for: its tracks follow its cover and buttons.
+    function cdPageHeight() {
+      return toCatalog().then(function () {
+        return toPage(CD_PLAIN);
+      }).then(function () {
+        return until(function () { return doc().querySelectorAll("#dp-sections .track").length > 0; }, "the CD's tracks");
+      }).then(function () {
+        var hero = $("dp-hero").getBoundingClientRect();
+        check("a CD's top is no taller than its cover and buttons", $("dp-hero").className === "cd" && hero.height < 560, hero.height);
+        return press("back");
+      }).then(function () {
+        return toPage(DVD_PLAIN);
+      }).then(function () {
+        check("a DVD's keeps its picture's room", $("dp-hero").className === "", $("dp-hero").className);
+        return press("back");
+      });
+    },
+
+    // The Playlists tab: a card for each playlist; OK opens its page, OK on an item plays the playlist from it, the
+    // bar names the playlist and moves along it, and leaving comes back to the page.
+    function playlists() {
+      var tab = function () { return doc().querySelector('#catalog-tabs [data-tab="playlists"]'); };
+      var card = function () { return doc().querySelector('#catalog-list [data-playlist="pl1"]'); };
+      var rows = function () { return doc().querySelectorAll("#pp-items .pp-item"); };
+      return toCatalog().then(function () {
+        S().focus.focus(tab());
+        return press("enter");
+      }).then(function () {
+        return until(card, "the playlist's card");
+      }).then(function () {
+        check("the tab shows the playlists", card().textContent.indexOf("Sunday night") >= 0 && /3 items/.test(card().textContent), card().textContent);
+        check("the focus stays on the tab", active() === tab());
+        check("no Hide played on that tab", $("catalog-seen").hidden);
+        return press("down");
+      }).then(function () {
+        check("down reaches the card", active() === card(), active().className);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "playlist" && rows().length === 3; }, "the playlist's page");
+      }).then(function () {
+        check("the page names the playlist", $("pp-name").textContent === "Sunday night" && $("pp-facts").textContent === "3 items", $("pp-name").textContent);
+        check("Play has the focus", active() === $("pp-play"));
+        var r = rows();
+        check("an item says what it plays and its disc", /Title 1/.test(r[0].textContent) && /Moonlit Marmalade/.test(r[0].textContent), r[0].textContent);
+        check("a track by its name", /Paper Lanterns/.test(r[1].textContent) && /Harbour Songs/.test(r[1].textContent), r[1].textContent);
+        check("a disc gone says so and cannot be chosen", r[2].classList.contains("missing") && !r[2].hasAttribute("data-focusable"));
+        return clearLog();
+      }).then(function () {
+        S().focus.focus(rows()[1]);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the playlist to start");
+      }).then(function () {
+        return actions();
+      }).then(function (log) {
+        check("OK on an item plays the playlist from it", hasAction(log, "playlist_play", { id: "pl1", from: 1 }), log);
+        return until(function () { return $("bar").classList.contains("queue-on"); }, "the bar to know the playlist");
+      }).then(function () {
+        check("the bar names the playlist", /Sunday night · 2 of 2/.test($("bar-extra").textContent), $("bar-extra").textContent);
+        check("a CD shows as one", doc().body.classList.contains("cd-mode") && shown("cd"));
+        $("btn-qprev").click();
+        return until(function () { return $("bar-title").textContent === "Moonlit Marmalade"; }, "the previous item's disc", 6000);
+      }).then(function () {
+        return actions();
+      }).then(function (log) {
+        check("the previous item plays", hasAction(log, "playlist_prev"), log);
+        check("a DVD after a CD shows as one", !doc().body.classList.contains("cd-mode") && !shown("cd"));
+        return until(function () { return /1 of 2/.test($("bar-extra").textContent); }, "the bar to move along");
+      }).then(function () {
+        return press("stop");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "playlist" && rows().length === 3; }, "the playlist's page again");
+      }).then(function () {
+        check("leaving comes back to the playlist, on the item played", active() === rows()[1], active() && active().className);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && card(); }, "the library");
+      }).then(function () {
+        check("Back returns to the playlists, on the card", active() === card(), active() && active().className);
+        return post("/_mock/set", { no_playlists: true });
+      }).then(function () {
+        S().focus.focus(doc().querySelector('#catalog-tabs [data-tab="favorites"]'));
+        return press("enter");
+      }).then(function () {
+        S().focus.focus(tab());
+        return press("enter");
+      }).then(function () {
+        return until(function () { return doc().querySelector("#catalog-list .empty"); }, "the empty tab");
+      }).then(function () {
+        check("no playlists says where to make them", /web page/.test(doc().querySelector("#catalog-list .empty").textContent));
+        localStorage.removeItem("streamiso.tab");
+        return post("/_mock/reset");
       });
     },
 

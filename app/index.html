@@ -139,6 +139,22 @@
   </div>
 </section>
 <!-- A person's page, from a disc's cast: their photo, facts and biography, and the discs they are in (person.js). -->
+<section id="playlist" class="screen" hidden>
+  <div id="pp-scroll" data-scroll>
+    <div id="pp-head">
+      <div id="pp-cover"><img id="pp-img" alt="" hidden></div>
+      <div id="pp-main">
+        <h1 id="pp-name"></h1>
+        <div id="pp-facts" class="muted"></div>
+        <div id="pp-actions" class="row">
+          <button type="button" id="pp-play" class="btn primary" tabindex="-1" data-focusable><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span data-t="pls.play"></span></button>
+        </div>
+      </div>
+    </div>
+    <div id="pp-items"></div>
+  </div>
+</section>
+
 <section id="person" class="screen" hidden>
   <div id="ps-scroll" data-scroll>
     <div id="ps-head">
@@ -190,6 +206,8 @@
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="back10" data-t-label="pl.back10"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="fwd10" data-t-label="pl.fwd10"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="next" id="btn-next" data-t-label="pl.next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <button type="button" class="btn icon queue-only" tabindex="-1" data-focusable data-act="qprev" id="btn-qprev" data-t-label="pl.queuePrev"><svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/><path d="M1 3h2v4H1z"/></svg></button>
+      <button type="button" class="btn icon queue-only" tabindex="-1" data-focusable data-act="qnext" id="btn-qnext" data-t-label="pl.queueNext"><svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/><path d="M21 15l3 3-3 3z"/></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="together" id="btn-together" data-t-label="pl.together"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></button>
             <span class="grow"></span>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" data-t-label="pl.return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><span data-t="pl.return"></span></button>
@@ -234,6 +252,7 @@
 <script src="js/catalog.js"></script>
 <script src="js/discpage.js"></script>
 <script src="js/person.js"></script>
+<script src="js/playlist.js"></script>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>

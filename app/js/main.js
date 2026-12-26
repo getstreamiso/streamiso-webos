@@ -6,7 +6,7 @@
 (function (S) {
   "use strict";
 
-  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "playlist", "player"];
   var current = null;
   var startedAt = Date.now();
   var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
@@ -32,7 +32,8 @@
   S.currentScreen = function () { return current; };
 
   function controller() {
-    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage, person: S.person }[current] || S.catalog;
+    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage, person: S.person,
+      playlist: S.playlistPage }[current] || S.catalog;
   }
 
   function onKeyDown(e) {
@@ -102,15 +103,24 @@
     S.catalog.init({
       open: function (disc) { S.discPage.open(disc); },
       join: function (disc, session) { S.player.join(disc, session); },
+      playlist: function (id) { S.playlistPage.open(id); },
       servers: function () { S.servers.show(); }
     });
     S.discPage.init({
       play: function (disc, resume, start) { S.player.open(disc, resume, start); },
       back: function () { S.catalog.show(); }
     });
-    // Leaving a disc returns to its page.
+    S.playlistPage.init({
+      play: function (p, from, disc) { S.player.open(disc, false, { playlist: p.id, from: from }); },
+      back: function () { S.catalog.show(); }
+    });
+    // Leaving a disc returns to its page, a playlist to the playlist's page.
     // Leaving a session joined from Watching now returns to the library.
-    S.player.init({ exit: function (joined) { if (joined) S.catalog.show(); else S.discPage.reopen(); } });
+    S.player.init({ exit: function (joined, playlist) {
+      if (joined) S.catalog.show();
+      else if (playlist) S.playlistPage.reopen();
+      else S.discPage.reopen();
+    } });
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) S.player.onHidden();

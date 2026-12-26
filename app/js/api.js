@@ -249,6 +249,15 @@
         return data;
       });
     },
+    // The account's playlists ({ id, name, count, covers }), one with its items, and one played from its item from.
+    playlists: function () { return request(base, "/api/playlists").then(function (data) { return data.playlists || []; }); },
+    playlist: function (id) { return request(base, "/api/playlists/" + encodeURIComponent(id)); },
+    playPlaylist: function (id, from) {
+      return request(base, "/api/playlists/" + encodeURIComponent(id) + "/play", { from: from || 0 }).then(function (data) {
+        if (data && data.session) session = "/api/sessions/" + encodeURIComponent(data.session);
+        return data;
+      });
+    },
     // What is open in the session: the stream's address, the disc and, for a CD, its tracks.
     player: function () { return request(base, session).then(function (data) { return data.player || {}; }); },
     status: function () { return request(base, session + "/status"); },
