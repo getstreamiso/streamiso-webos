@@ -151,6 +151,9 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .dp-section { margin: 0 0 40px; }
 .dp-section h2 { margin: 0 0 16px; font-size: 38px; }
 .dp-note { margin: -6px 0 16px; font-size: 24px; }
+/* the data sources the page shows data from, as their terms ask: TheTVDB's logo and words */
+.dp-credit { display: flex; align-items: center; gap: 20px; margin: 32px 0 0; font-size: 24px; }
+.dp-credit img { height: 36px; width: auto; }
 /* A row of tiles: wider than the screen, scrolled sideways by the focus (focus.js). */
 .shelf { display: flex; overflow: hidden; margin: -14px -14px 0; padding: 14px; }
 /* the end of a row: room for the last tile's focus ring (the engine scrolls no further than the tiles) */

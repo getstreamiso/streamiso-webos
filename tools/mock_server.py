@@ -172,6 +172,7 @@ def detail(disc):
         titles = [title(n, 1500, [0, 500, 1000]) for n in (1, 2, 3)] + [title(4, 4500)]
         episodes = {"list": [{"title": n, "episode": n, "duration": 1500, "name": ["Pilot", "Stuck", "Going Up"][n - 1], "overview": ""}
                              for n in (1, 2, 3)], "play_all": 4, "season": [], "by_hand": False}
+        out["credits"] = ["tvdb"]  # its episodes came from TheTVDB
         thumbs = {}
     else:
         titles = [title(1, 5400, [0, 900, 1800, 2700])]
