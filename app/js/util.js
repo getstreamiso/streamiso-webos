@@ -8,6 +8,10 @@ window.Streamiso = window.Streamiso || {};
 
   S.$ = function (id) { return document.getElementById(id); };
 
+  // Whether a disc's start (see S.player.open) opens it somewhere else than where it was left: a DVD's title or
+  // chapter, a CD's track. ({ together: true } alone still continues.)
+  S.jumps = function (start) { return !!start && !!(start.title || start.track); };
+
   // 65 -> "1:05", 3675 -> "1:01:15"
   S.formatTime = function (seconds) {
     var total = Math.max(0, Math.floor(seconds || 0));

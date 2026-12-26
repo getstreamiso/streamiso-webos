@@ -1546,6 +1546,36 @@
       }).then(function () { return press("stop"); }).then(function () { return backOnPage(); });
     },
 
+    // Watch together on a disc's page opens it with watching together on; a CD's page has no such button.
+    function watchTogetherButton() {
+      return toCatalog().then(function () { return toPage(CD_PLAIN); }).then(function () {
+        check("a CD's page has no Watch together", !key("together"));
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () { return toPage(DVD_PLAIN); }).then(function () {
+        check("a DVD's page has Watch together", !!key("together") && key("together").textContent === "Watch together",
+          key("together") && key("together").textContent);
+        return clearLog();
+      }).then(function () {
+        S().focus.focus(key("together"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the disc, together");
+      }).then(actions).then(function (log) {
+        check("it asks for the disc with watching together on", hasAction(log, "play", { id: DVD_PLAIN, resume: false, together: true }), log);
+        return press("info");
+      }).then(function () {
+        S().focus.focus($("btn-together"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("together") && doc().querySelector('#together [data-key="off"]'); }, "the panel, on");
+      }).then(function () {
+        check("the panel shows it on, with the invitation", !!doc().querySelector("#together canvas"));
+        return press("back");
+      }).then(function () { return press("back"); }).then(function () { return press("stop"); }).then(function () { return backOnPage(); });
+    },
+
     // Both languages have the same words, and the TV's language picks one.
     function translation() {
       var strings = S().strings, missing = [];

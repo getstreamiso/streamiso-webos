@@ -216,13 +216,15 @@
     setLangs: function (id, langs) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/langs", langs, TIMEOUT_MS, undefined, "PUT"); },
     setWatched: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/watched", { watched: !!on }); },
     setFavorite: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/favorite", { favorite: !!on }); },
-    // start: { title, chapter } opens a DVD there (from 1) instead of where it was left.
+    // start: { title, chapter } opens a DVD there (from 1) instead of where it was left; { together: true } with
+    // watching together on.
     play: function (id, resume, start) {
-      var body = { resume: !!resume && !start };
+      var body = { resume: !!resume && !S.jumps(start) };
       if (start && start.title) {
         body.title = start.title;
         if (start.chapter) body.chapter = start.chapter;
       }
+      if (start && start.together) body.together = true;
       return request(base, "/api/play/" + encodeURIComponent(id), body).then(function (data) {
         if (data && data.session) session = "/api/sessions/" + encodeURIComponent(data.session);
         return data;

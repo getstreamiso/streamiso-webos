@@ -496,9 +496,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(404, {"error": "no such disc"})
                     return
                 state.update({"disc": disc, "resume": bool(body.get("resume")), "opened_at": time.time(), "started": False,
-                              "paused": True, "time": 0.0, "track": 0, "in_menu": True, "tick": time.time()})
+                              "paused": True, "time": 0.0, "track": 0, "in_menu": True, "tick": time.time(),
+                              "together": bool(body.get("together"))})
                 played = {"id": disc["id"], "resume": bool(body.get("resume"))}
-                for key in ("title", "chapter"):
+                for key in ("title", "chapter", "together"):
                     if key in body:
                         played[key] = body[key]
                 log.append({"action": "play", "value": played})
