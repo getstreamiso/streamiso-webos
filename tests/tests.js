@@ -79,7 +79,7 @@
   // (its second address, its token...).
   function loadApp(server, showSeen, extra) {
     ["streamiso.server", "streamiso.server2", "streamiso.key", "streamiso.serverChoice", "streamiso.lang",
-     "streamiso.servers", "streamiso.current"].forEach(function (k) { localStorage.removeItem(k); });
+     "streamiso.servers", "streamiso.current", "streamiso.tab"].forEach(function (k) { localStorage.removeItem(k); });
     extra = extra || {};
     if (server !== "") {
       var entry = { id: "mock-server", name: "Mock server", first: server === undefined ? location.origin : server, second: "",
@@ -106,9 +106,20 @@
   function cardId() { return active().getAttribute("data-id"); }
 
   var DVD_RESUME = "d00000000001", DVD_PLAIN = "d00000000002", CD_RESUME = "c00000000001", CD_PLAIN = "c00000000002";
-  function openDisc(id) {
+  function pageId() { var d = S().discPage.current(); return d && d.id; }
+  function onPlay() { return S().currentScreen() === "disc" && !!active() && active().getAttribute("data-key") === "play"; }
+  // OK on a disc's card opens its page, with the focus on Play (or Continue).
+  function toPage(id) {
     S().focus.focus(discCard(id));
-    return press("enter").then(function () {
+    return press("enter").then(function () { return until(onPlay, "the disc's page"); });
+  }
+  // Leaving a disc returns to its page.
+  function backOnPage(what) { return until(onPlay, what || "the disc's page"); }
+  function key(k) { return doc().querySelector('#disc [data-key="' + k + '"]'); }
+  // A disc from its page's Play button; from the library, its page opens first.
+  function openDisc(id) {
+    var there = S().currentScreen() === "disc" && pageId() === id ? Promise.resolve() : toPage(id);
+    return there.then(function () { return press("enter"); }).then(function () {
       return until(function () { return shown("sink") !== null && S().player.isOpen() && !shown("loading"); }, "the disc to start");
     }).then(closeBar);
   }
@@ -140,7 +151,6 @@
       return toCatalog().then(function () {
         check("sections for discs in progress, DVDs and CDs", doc().querySelectorAll(".section-title").length === 3);
         check("first card has the focus", cardId() === DVD_RESUME, cardId());
-        check("details follow the focus", /Lighthouse/.test($("detail-title").textContent));
         var first = discCard(DVD_RESUME);
         check("type tag", first.querySelector(".tag").textContent === "DVD");
         check("continue time on the card", /Continue at 42:15/.test(first.textContent), first.textContent);
@@ -166,7 +176,8 @@
         check("the focused card is on screen after scrolling", r.top >= box.top && r.bottom <= box.bottom, [r.top, r.bottom, box.top, box.bottom]);
         return pressAll(["up", "up", "up", "up", "up", "up", "up"]);
       }).then(function () {
-        check("up from the top row reaches the header", active().id === "catalog-seen", active().id);
+        check("up from the top row reaches the tabs", active().hasAttribute("data-tab"), active().id);
+        S().focus.focus($("catalog-seen"));
         return press("right");
       }).then(function () {
         check("right in the header reaches Settings", active().id === "catalog-settings", active().id);
@@ -245,7 +256,7 @@
         check("the season card says which disc to continue", g.querySelector(".card-resume").textContent === "Continue disc 2",
           g.querySelector(".card-resume").textContent);
         S().focus.focus(g);
-        check("details name the season", /Fifth Floor . Season 1/.test($("detail-title").textContent), $("detail-title").textContent);
+        check("the season card is named for it", /Fifth Floor . Season 1/.test(g.getAttribute("aria-label")), g.getAttribute("aria-label"));
         return press("enter");
       }).then(function () {
         check("OK opens the season", S().catalog.isSeasonOpen());
@@ -269,26 +280,33 @@
       }).then(function () {
         return press("stop");
       }).then(function () {
+        return backOnPage();
+      }).then(function () {
+        check("leaving a disc returns to its page", pageId() === SEASON_D1, pageId());
+        return press("back");
+      }).then(function () {
         return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
       }).then(function () {
-        check("leaving a disc returns to its season", S().catalog.isSeasonOpen() && cardId() === SEASON_D1, cardId());
+        check("and Back from its page to its season", S().catalog.isSeasonOpen() && cardId() === SEASON_D1, cardId());
         return press("back");
       });
     },
 
-    function resumeDialog() {
+    function resumeButtons() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(DVD_RESUME));
-        return press("enter");
+        return toPage(DVD_RESUME);
       }).then(function () {
-        check("a saved position asks first", shown("dialog") && active().textContent === "Continue", active().textContent);
+        check("a saved position makes Play Continue", active().textContent === "Continue", active().textContent);
+        check("the page says where it stopped", /stopped at 42:15/.test($("dp-resume").textContent), $("dp-resume").textContent);
         return press("back");
       }).then(function () {
-        check("Back cancels and restores the focus", !shown("dialog") && cardId() === DVD_RESUME);
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () {
+        check("Back returns to the card", cardId() === DVD_RESUME, cardId());
         return actions();
       }).then(function (log) {
-        check("cancelling plays nothing", !hasAction(log, "play"));
-        return press("enter");
+        check("opening the page plays nothing", !hasAction(log, "play"));
+        return toPage(DVD_RESUME);
       }).then(function () {
         return press("right");
       }).then(function () {
@@ -309,15 +327,19 @@
       };
       return toCatalog().then(function () {
         check("the disc starts in the progress section", inProgress(DVD_RESUME));
-        S().focus.focus(discCard(DVD_RESUME));
-        return press("enter");
+        return toPage(DVD_RESUME);
       }).then(function () {
         return pressAll(["right", "right"]);
       }).then(function () {
-        check("the dialog offers to remove it", active().textContent === "Remove from Continue", active().textContent);
+        check("the page offers to remove it", active().textContent === "Remove from Continue", active().textContent);
         return press("enter");
       }).then(function () {
-        return until(function () { return !shown("dialog") && discCard(DVD_RESUME) && !inProgress(DVD_RESUME); }, "the disc to leave Continue");
+        return until(function () { return onPlay() && active().textContent === "Play"; }, "the page without its position");
+      }).then(function () {
+        check("the buttons of a position are gone", !key("over") && !key("forget") && $("dp-resume").textContent === "");
+        return press("back");
+      }).then(function () {
+        return until(function () { return discCard(DVD_RESUME) && !inProgress(DVD_RESUME) && cardId() === DVD_RESUME; }, "the disc to leave Continue");
       }).then(actions).then(function (log) {
         check("removing tells the server", hasAction(log, "resume_clear", DVD_RESUME), log);
         check("removing plays nothing", !hasAction(log, "play"), log);
@@ -326,10 +348,204 @@
       });
     },
 
+    // The favorites, then a tab for each library, as on the web page; the tab chosen is kept.
+    function tabs() {
+      var labels = function () {
+        return Array.prototype.map.call(doc().querySelectorAll("#catalog-tabs .tab"), function (b) { return b.textContent; });
+      };
+      var tab = function (k) { return doc().querySelector('#catalog-tabs [data-tab="' + k + '"]'); };
+      var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
+      return toCatalog().then(function () {
+        check("a tab for the favorites and each library", JSON.stringify(labels()) === '["Favorites","Everything","Films","Series","Music"]', labels());
+        check("the first library is shown at first", tab("library:Everything").classList.contains("on") && S().catalog.tab() === "library:Everything");
+        S().focus.focus(tab("library:Music"));
+        return press("enter");
+      }).then(function () {
+        check("a library's tab shows only its discs", cards().length > 0 && cards().every(function (id) { return id.charAt(0) === "c"; }), cards());
+        check("its sections are its own", doc().querySelectorAll(".section-title").length === 2 &&
+          doc().querySelector(".section-title").textContent === "Continue listening", doc().querySelectorAll(".section-title").length);
+        check("the focus stays on the tab", active() === tab("library:Music") && tab("library:Music").classList.contains("on"));
+        check("the tab is kept", localStorage.getItem("streamiso.tab") === "library:Music");
+        return press("down");
+      }).then(function () {
+        check("down from the tabs reaches the discs", !!cardId() && cardId().charAt(0) === "c", cardId());
+        S().focus.focus(tab("favorites"));
+        return press("enter");
+      }).then(function () {
+        check("the favorites tab shows the favorites", JSON.stringify(cards()) === JSON.stringify([DVD_RESUME]), cards());
+        return post("/_mock/reset");
+      }).then(function () {
+        return loadApp(undefined, undefined, { "streamiso.tab": "library:Series" });
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("the app opens on the tab chosen last", S().catalog.tab() === "library:Series" && !discCard(DVD_PLAIN) && !!doc().querySelector("[data-group]"));
+        return loadApp(undefined, undefined, { "streamiso.tab": "library:Gone" });
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("a library gone gives way to the first", S().catalog.tab() === "library:Everything");
+      });
+    },
+
+    // A film's page: what the library knows at once, then its chapters, extras, people and details; OK on a
+    // chapter plays from there, and leaving the disc comes back to the page.
+    function discPage() {
+      var tiles = function (sel) { return doc().querySelectorAll("#dp-sections " + sel); };
+      var heading = function () { return Array.prototype.map.call(tiles("h2"), function (h) { return h.textContent; }); };
+      return toCatalog().then(function () {
+        return toPage(DVD_RESUME);
+      }).then(function () {
+        check("the page names the disc", $("dp-title").textContent === "The Lighthouse Keeper's Almanac");
+        var facts = $("dp-facts").textContent;
+        check("its facts", /1998/.test(facts) && /1 h 45 min/.test(facts) && doc().querySelector("#dp-facts .dp-age").textContent === "12" && /7\.4/.test(facts) && /DVD/.test(facts), facts);
+        check("its tagline and synopsis", /Every storm/.test($("dp-tagline").textContent) && /keeper counts/.test($("dp-synopsis").textContent));
+        check("its backdrop", /\/api\/cover\/d00000000001/.test($("dp-art").style.backgroundImage) && $("dp-art").className === "");
+        check("a favorite says so", key("favorite").getAttribute("aria-pressed") === "true");
+        return until(function () { return tiles(".tile").length > 0; }, "the page's sections");
+      }).then(function () {
+        check("chapters, extras, eggs, people and details", JSON.stringify(heading()) ===
+          '["Chapters","Extras","Easter eggs (experimental)","Technical details","Cast and crew"]', heading());
+        check("a chapter at the very end is left out", doc().querySelectorAll('#dp-sections [data-key^="ch:"]').length === 5);
+        check("the stills made show", doc().querySelectorAll('#dp-sections [data-key^="ch:"] img').length === 2);
+        check("a short title is no extra", !key("t:3") && !!key("t:2") && !!key("t:4"));
+        check("the sound tracks are listed", /commentary/.test($("dp-sections").textContent));
+        check("the director is named so", /Director/.test(key("p:0").textContent) && /The keeper/.test(key("p:1").textContent));
+        check("the focus stays on Continue", onPlay());
+        return press("down");
+      }).then(function () {
+        check("down reaches the first chapter", active() === key("ch:1"), active().getAttribute("data-key"));
+        return pressAll(["right", "right", "right", "right"]);
+      }).then(function () {
+        check("right moves along the row", active() === key("ch:5"), active().getAttribute("data-key"));
+        var row = active().parentNode, r = active().getBoundingClientRect(), box = row.getBoundingClientRect();
+        check("the row scrolls to show it", row.scrollLeft > 0 && r.right <= box.right, [row.scrollLeft, r.right, box.right]);
+        return pressAll(["down", "down"]);
+      }).then(function () {
+        check("down reaches the easter eggs", active() === key("t:4"), active().getAttribute("data-key"));
+        return press("down");
+      }).then(function () {
+        check("and the people", active().className === "person", active().className);
+        var box = $("dp-scroll").getBoundingClientRect(), r = active().getBoundingClientRect();
+        check("the page scrolls to show them", $("dp-scroll").scrollTop > 0 && r.bottom <= box.bottom, [r.bottom, box.bottom]);
+        return pressAll(["up", "up", "up", "up"]);
+      }).then(function () {
+        check("up returns to the buttons, the page at its top", $("dp-actions").contains(active()) && $("dp-scroll").scrollTop === 0, $("dp-scroll").scrollTop);
+        S().focus.focus(key("ch:3"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the chapter to start");
+      }).then(actions).then(function (log) {
+        check("a chapter plays from there", hasAction(log, "play", { id: DVD_RESUME, resume: false, title: 1, chapter: 3 }), log);
+        check("and not from where it was left", !hasAction(log, "resume_apply"), log);
+        return closeBar();
+      }).then(function () {
+        return press("stop");
+      }).then(function () {
+        return backOnPage();
+      }).then(function () {
+        check("stop returns to the page", pageId() === DVD_RESUME);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () {
+        check("Back from the page returns to its card", cardId() === DVD_RESUME, cardId());
+      });
+    },
+
+    // Watched and favorite change from the page at once, and back when the server refuses.
+    function pageMarks() {
+      return toCatalog().then(function () {
+        return toPage(DVD_PLAIN);
+      }).then(function () {
+        check("a watched disc says so", key("watched").getAttribute("aria-pressed") === "true" && /Watched/.test($("dp-facts").textContent));
+        S().focus.focus(key("watched"));
+        return press("enter");
+      }).then(actions).then(function (log) {
+        check("Watched turns off", key("watched").getAttribute("aria-pressed") === "false" && !/Watched/.test($("dp-facts").textContent));
+        check("and tells the server", hasAction(log, "watched", { id: DVD_PLAIN, watched: false }), log);
+        check("the focus stays on it", active() === key("watched"));
+        return press("right");
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        return sleep(200);
+      }).then(actions).then(function (log) {
+        check("Favorite turns on", key("favorite").getAttribute("aria-pressed") === "true" && hasAction(log, "favorite", { id: DVD_PLAIN, favorite: true }), log);
+        return post("/_mock/set", { refuse_marks: true });
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("dialog"); }, "the refusal");
+      }).then(function () {
+        check("a refusal puts it back", key("favorite").getAttribute("aria-pressed") === "true");
+        return press("enter");
+      }).then(function () {
+        return post("/_mock/set", { refuse_marks: false });
+      }).then(function () {
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () {
+        S().focus.focus(doc().querySelector('#catalog-tabs [data-tab="favorites"]'));
+        return press("enter");
+      }).then(function () {
+        check("the new favorite is in its tab", !!discCard(DVD_PLAIN));
+      });
+    },
+
+    // A season's disc lists its episodes, with Play all first; a CD lists its tracks.
+    function episodesAndTracks() {
+      var SEASON_D1 = "d00000000014";
+      return toCatalog().then(function () {
+        S().focus.focus(doc().querySelector("[data-group]"));
+        return press("enter");
+      }).then(function () {
+        return toPage(SEASON_D1);
+      }).then(function () {
+        return until(function () { return key("all"); }, "the episodes");
+      }).then(function () {
+        var names = Array.prototype.map.call(doc().querySelectorAll("#dp-sections .tile .name"), function (n) { return n.textContent; });
+        check("Play all, then the episodes", JSON.stringify(names) === '["Play all","E1 · Pilot","E2 · Stuck","E3 · Going Up"]', names);
+        check("no chapters for a series", !/Chapters/.test($("dp-sections").textContent));
+        check("the season and disc are in the facts", /Season 1/.test($("dp-facts").textContent) && /Disc 1/.test($("dp-facts").textContent), $("dp-facts").textContent);
+        S().focus.focus(key("ep:2:2"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the episode to start");
+      }).then(actions).then(function (log) {
+        check("an episode plays its title", hasAction(log, "play", { id: SEASON_D1, resume: false, title: 2 }), log);
+        return closeBar();
+      }).then(function () {
+        return press("stop");
+      }).then(function () {
+        return backOnPage();
+      }).then(function () {
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () {
+        return toPage(CD_PLAIN);
+      }).then(function () {
+        check("a CD's page says Listen", active().textContent === "Listen" && /Listened/.test(key("watched").textContent), active().textContent);
+        return until(function () { return doc().querySelectorAll("#dp-sections .dp-tracks li").length === 5; }, "the tracks");
+      }).then(function () {
+        check("its tracks, with their lengths", /Copper Sky/.test($("dp-sections").textContent) && /2:56/.test($("dp-sections").textContent));
+        check("a CD has no people", !/Cast and crew/.test($("dp-sections").textContent));
+        return press("play");
+      }).then(function () {
+        return until(function () { return S().player.isOpen(); }, "the CD to open");
+      }).then(actions).then(function (log) {
+        check("the play key plays the disc of the page", hasAction(log, "play", { id: CD_PLAIN, resume: false }), log);
+        return until(function () { return !shown("loading"); }, "the CD to start");
+      }).then(function () {
+        return press("back");
+      });
+    },
+
     function openingFlow() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(DVD_RESUME));
-        return press("enter");
+        return toPage(DVD_RESUME);
       }).then(function () {
         return press("enter");
       }).then(function () {
@@ -379,8 +595,7 @@
         check("Settings can choose plain video", S().stream.mode() === "plain", S().stream.mode());
         return clearLog();
       }).then(function () {
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { var v = doc().querySelector("#stage video"); return v && /\/_mock\/plain\.m3u8\?t=m1$/.test(v.src); }, "the plain video", 8000)
           .then(function () { return true; }, function () { return false; });
@@ -509,8 +724,7 @@
 
     function mediaKeys() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(DVD_RESUME));
-        return press("enter");
+        return toPage(DVD_RESUME);
       }).then(function () {
         return press("enter");  // Continue
       }).then(function () {
@@ -541,10 +755,10 @@
         check("next and previous change chapter", hasAction(log, "chapter_next") && hasAction(log, "chapter_prev"), log);
         return press("stop");
       }).then(function () {
-        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+        return backOnPage();
       }).then(actions).then(function (log) {
         check("stop closes the disc on the server", hasAction(log, "stop"), log);
-        check("the focus returns to the same disc", cardId() === DVD_RESUME, cardId());
+        check("the focus returns to the same disc's page", pageId() === DVD_RESUME, pageId());
       });
     },
 
@@ -552,8 +766,7 @@
       return toCatalog().then(function () {
         S().player.config.barHideMs = 400;
         S().player.config.navWindowMs = 300;
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { return S().player.isOpen() && !shown("loading"); }, "the disc to start");
       }).then(function () {
@@ -636,8 +849,7 @@
     function menuToFilm() {
       return toCatalog().then(function () {
         S().player.config.navWindowMs = 5000;
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { return S().player.isOpen() && !shown("loading"); }, "the disc to start");
       }).then(function () {
@@ -665,8 +877,7 @@
 
     function seekLine() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(DVD_RESUME));
-        return press("enter");
+        return toPage(DVD_RESUME);
       }).then(function () {
         return press("enter");
       }).then(function () {
@@ -721,10 +932,10 @@
         S().focus.focus(doc().querySelector('[data-act="leave"]'));
         return press("enter");
       }).then(function () {
-        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+        return backOnPage();
       }).then(actions).then(function (log) {
         check("Library button stops the disc", hasAction(log, "stop"));
-        check("back on the same card", cardId() === DVD_PLAIN, cardId());
+        check("back on the same disc's page", pageId() === DVD_PLAIN, pageId());
         check("the stream is gone", !doc().querySelector("#stage iframe"));
       });
     },
@@ -757,16 +968,15 @@
         check("up returns to the list", active().tagName === "LI", active().tagName);
         return press("back");
       }).then(function () {
-        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+        return backOnPage();
       }).then(function () {
-        check("Back leaves a CD for the same card", cardId() === CD_PLAIN, cardId());
+        check("Back leaves a CD for its page", pageId() === CD_PLAIN, pageId());
       });
     },
 
     function cdResume() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(CD_RESUME));
-        return press("enter");
+        return toPage(CD_RESUME);
       }).then(function () {
         return press("enter");
       }).then(function () {
@@ -799,8 +1009,7 @@
         return post("/_mock/set", { stream_silent: true });
       }).then(function () {
         S().player.config.readyTimeoutMs = 1500;
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { return shown("dialog"); }, "the stream error", 6000);
       }).then(function () {
@@ -817,7 +1026,7 @@
       }).then(function () {
         return press("enter");
       }).then(function () {
-        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+        return backOnPage();
       }).then(function () {
         return openDisc(DVD_PLAIN);
       }).then(function () {
@@ -828,7 +1037,7 @@
         check("a closed disc says Nothing is playing", /Nothing is playing/.test($("dialog-title").textContent), $("dialog-title").textContent);
         return press("back");
       }).then(function () {
-        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+        return backOnPage();
       }).then(function () {
         return post("/_mock/set", { fail_start: 2 });
       }).then(function () {
@@ -847,8 +1056,7 @@
         check("a Blu-ray's card says Blu-ray", !!tag && tag.textContent === "Blu-ray", tag && tag.textContent);
         return post("/_mock/set", { bd_opening: 3 });
       }).then(function () {
-        S().focus.focus(discCard(BD));
-        return press("enter");
+        return toPage(BD).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { return S().player.isOpen() && shown("loading") && /Blu-ray/.test($("loading-text").textContent); },
           "the Blu-ray's opening cover");
@@ -885,8 +1093,7 @@
 
     function offlineMessage() {
       return toCatalog().then(function () {
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         return until(function () { return /VLC is starting/.test($("loading-text").textContent); }, "the offline message", 3000);
       }).then(function () {
@@ -901,8 +1108,7 @@
       return toCatalog().then(function () {
         return post("/_mock/set", { stream_silent: true });
       }).then(function () {
-        S().focus.focus(discCard(DVD_PLAIN));
-        return press("enter");
+        return toPage(DVD_PLAIN).then(function () { return press("enter"); });
       }).then(function () {
         var steps = function () { return [].map.call($("splash-steps").children, function (li) { return li.className; }).join(","); };
         return until(function () { return steps() === "done,now"; }, "the splash to move to the video once VLC is up", 4000).then(function () {
@@ -1022,6 +1228,10 @@
       return toCatalog().then(function () { return openDisc(DVD_PLAIN); }).then(function () {
         return press("stop");
       }).then(function () {
+        return backOnPage();
+      }).then(function () {
+        return press("back");
+      }).then(function () {
         return until(function () { return doc().querySelector(".card:focus"); }, "the library");
       }).then(actions).then(function (log) {
         check("no call was refused", !hasAction(log, "refused"), log.filter(function (e) { return e.action === "refused"; }));
@@ -1037,7 +1247,8 @@
     // The server's form: its address, checked before it is kept; from the library through Switch server.
     function serverForm() {
       return toCatalog().then(function () {
-        return pressAll(["up", "up", "up", "right"]);  // the eye button, then Switch server
+        S().focus.focus($("catalog-seen"));
+        return press("right");  // from the eye button to Switch server
       }).then(function () {
         check("right in the header reaches Switch server", active().id === "catalog-settings", active().id);
         return press("enter");

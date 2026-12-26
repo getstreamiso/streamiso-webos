@@ -24,10 +24,19 @@ STREAM_PORT = int(os.environ.get("MOCK_STREAM_PORT", "8091"))
 VLC_START_SECONDS = 1.0
 
 
+# The libraries, as the settings list them: "Everything" holds every disc (two libraries may share a folder), so
+# most tests find any disc on the first tab.
+LIBRARIES = [{"id": "a0000001", "name": "Everything", "kind": "video", "icon": "movie"},
+             {"id": "a0000002", "name": "Films", "kind": "video", "icon": "movie"},
+             {"id": "a0000003", "name": "Series", "kind": "video", "icon": "tv"},
+             {"id": "a0000004", "name": "Music", "kind": "music", "icon": "music"}]
+
+
 def dvd(number, title, year, genres, synopsis, **extra):
     disc = {"id": "d%011d" % number, "kind": "dvd", "title": title, "year": year, "genres": genres,
-            "synopsis": synopsis, "watched": False, "resume": None, "cover_v": 1,
-            "season": None, "disc": None, "tmdb_series": None}
+            "synopsis": synopsis, "watched": False, "favorite": False, "resume": None, "cover_v": 1,
+            "season": None, "disc": None, "tmdb_series": None, "libraries": ["Everything", "Films"],
+            "backdrop": None, "logo": None, "runtime": None, "age_rating": None, "rating": None, "tagline": ""}
     disc.update(extra)
     return disc
 
@@ -35,7 +44,7 @@ def dvd(number, title, year, genres, synopsis, **extra):
 def cd(number, title, artist, year, genres, tracks, **extra):
     disc = {"id": "c%011d" % number, "kind": "cd", "title": title, "artist": artist, "year": year, "genres": genres,
             "synopsis": "", "track_count": len(tracks), "duration": sum(t[1] for t in tracks), "watched": False,
-            "resume": None, "cover_v": 1, "mock_tracks": tracks}
+            "favorite": False, "resume": None, "cover_v": 1, "mock_tracks": tracks, "libraries": ["Everything", "Music"]}
     disc.update(extra)
     return disc
 
@@ -45,7 +54,8 @@ TONES = [("Morning on the Quay", 214), ("Paper Lanterns", 187), ("Slow Tide", 24
 
 DISCS = [
     dvd(1, "The Lighthouse Keeper's Almanac", 1998, ["Drama"], "A keeper counts the years by storms, until a visitor brings a different calendar.",
-        resume={"time": 2535, "pct": 41}),
+        resume={"time": 2535, "pct": 41}, runtime=105, age_rating="12", rating=7.4, tagline="Every storm has a date.",
+        backdrop="/api/cover/d00000000001?v=1", favorite=True),
     dvd(2, "Moonlit Marmalade", 2003, ["Comedy", "Family"], "Two rival jam makers discover the same secret recipe.", watched=True),
     dvd(3, "Orbit of the Paper Crane", 2011, ["Science Fiction"], "A folded bird drifts past a silent station, and its crew decides to follow."),
     dvd(4, "Seven Doors on Juniper Street", 1994, ["Mystery"], "Every house on the street has one door too many."),
@@ -59,10 +69,11 @@ DISCS = [
     dvd(12, "Glass Mountain Radio", 2005, ["Drama"], "The last broadcaster above the snow line refuses to sign off.", watched=True),
     # A season: one disc names it in its title, the others have it set in the editor, as on the real server.
     dvd(13, "Tales from the Fifth Floor S01 D2", 2018, ["Comedy"], "The elevator is fixed, and that makes everything worse.",
-        resume={"time": 1210, "pct": 30}),
-    dvd(14, "Tales from the Fifth Floor", 2018, ["Comedy"], "An office, an elevator and a very long Tuesday.", season=1, disc=1),
+        resume={"time": 1210, "pct": 30}, libraries=["Everything", "Series"]),
+    dvd(14, "Tales from the Fifth Floor", 2018, ["Comedy"], "An office, an elevator and a very long Tuesday.", season=1, disc=1,
+        libraries=["Everything", "Series"]),
     dvd(15, "Tales from the Fifth Floor", 2019, ["Comedy"], "A new floor opens, and nobody has the key.", season=2, disc=1,
-        watched=True),
+        watched=True, libraries=["Everything", "Series"]),
     # A Blu-ray: its kind is "dvd" (it plays the same way) and its format "bluray".
     dvd(16, "The Paper Moon Harbour", 2012, ["Animation", "Family"], "A city of paper boats needs a lighthouse that will not burn.",
         format="bluray"),
@@ -84,12 +95,13 @@ MEDIA_TOKEN = "m1"
 OPEN = ("/api/info", "/api/auth/token", "/api/quickconnect")
 
 
-RESUME = {d["id"]: d["resume"] for d in DISCS}  # what reset() puts back after a test forgets a position
+# what reset() puts back after a test forgets a position or marks a disc
+KEPT = {d["id"]: (d["resume"], d["watched"], d["favorite"]) for d in DISCS}
 
 
 def reset():
     for d in DISCS:
-        d["resume"] = RESUME[d["id"]]
+        d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
     state.clear()
     state.update({"disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
                   "tick": time.time(), "volume": 80, "track": 0, "in_menu": True, "api_down": False,
@@ -124,6 +136,42 @@ def vlc_ready():
 
 def public_disc(disc):
     return {k: v for k, v in disc.items() if k != "mock_tracks"}
+
+
+def title(n, duration, chapters=None, egg=""):
+    return {"n": n, "duration": duration, "chapters": chapters or [0], "angles": 1,
+            "video": {"codec": "MPEG-2", "standard": "NTSC", "aspect": "16:9", "width": 720, "height": 480},
+            "audio": [{"codec": "AC-3", "channels": 6, "lang": "en", "kind": ""}, {"codec": "AC-3", "channels": 2, "lang": "en", "kind": "commentary"}],
+            "subtitles": [{"lang": "pt", "kind": ""}], "egg": egg}
+
+
+def detail(disc):
+    """GET /api/disc/<id>: the disc page. The first DVD is a film with chapters, extras and an easter egg; the first
+    disc of the season has episodes; any other DVD one title with a few chapters."""
+    out = public_disc(disc)
+    if disc["kind"] == "cd":
+        out["tracks"] = tracks_of(disc)
+        return out
+    out["people"] = [{"id": 1, "name": "Ada Lindqvist", "role": "", "kind": "director", "photo": None},
+                     {"id": 2, "name": "Tomas Reyes", "role": "The keeper", "kind": "cast", "photo": "/api/cover/" + disc["id"] + "?v=1"},
+                     {"id": 3, "name": "Mira Okafor", "role": "The visitor", "kind": "cast", "photo": None}]
+    if disc.get("format") == "bluray":
+        return out
+    episodes = None
+    if disc["id"] == "d00000000001":
+        titles = [title(1, 6300, [0, 600, 1500, 2400, 3600, 6299]), title(2, 900), title(3, 12), title(4, 120, egg="unreferenced")]
+        thumbs = {"t1c1": "/api/cover/d00000000001?v=1", "t1c2": "/api/cover/d00000000002?v=1"}
+    elif disc["id"] == "d00000000014":
+        titles = [title(n, 1500, [0, 500, 1000]) for n in (1, 2, 3)] + [title(4, 4500)]
+        episodes = {"list": [{"title": n, "episode": n, "duration": 1500, "name": ["Pilot", "Stuck", "Going Up"][n - 1], "overview": ""}
+                             for n in (1, 2, 3)], "play_all": 4, "season": [], "by_hand": False}
+        thumbs = {}
+    else:
+        titles = [title(1, 5400, [0, 900, 1800, 2700])]
+        thumbs = {}
+    out["dvd"] = {"titles": titles, "main": 4 if episodes else 1, "episodes": episodes, "thumbs": thumbs,
+                  "thumbs_pending": 0, "menu_languages": ["en"]}
+    return out
 
 
 def tracks_of(disc):
@@ -306,7 +354,10 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
-                                     "media_dir": "/media", "tmdb": False, "playing": playing})
+                                     "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES})
+            elif re.match(r"^/api/disc/[^/]+$", path):
+                disc = find(path.rsplit("/", 1)[1])
+                self.send_json(200, detail(disc)) if disc else self.send_json(404, {"error": "no such disc", "code": "no_such_disc"})
             elif path.startswith("/api/quickconnect/"):
                 if path.rsplit("/", 1)[1] != state["qc_secret"]:
                     self.send_json(404, {"error": "The Quick Connect request expired", "code": "no_such_request"})
@@ -376,7 +427,11 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 state.update({"disc": disc, "resume": bool(body.get("resume")), "opened_at": time.time(), "started": False,
                               "paused": True, "time": 0.0, "track": 0, "in_menu": True, "tick": time.time()})
-                log.append({"action": "play", "value": {"id": disc["id"], "resume": bool(body.get("resume"))}})
+                played = {"id": disc["id"], "resume": bool(body.get("resume"))}
+                for key in ("title", "chapter"):
+                    if key in body:
+                        played[key] = body[key]
+                log.append({"action": "play", "value": played})
                 self.send_json(200, {"player_url": "/player", "title": disc["title"], "kind": disc["kind"]})
             elif re.match(r"^/api/disc/[^/]+/resume/clear$", path):
                 disc = find(path.split("/")[3])
@@ -385,6 +440,18 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 disc["resume"] = None
                 log.append({"action": "resume_clear", "value": disc["id"]})
+                self.send_json(200, {"ok": True})
+            elif re.match(r"^/api/disc/[^/]+/(watched|favorite)$", path):
+                disc = find(path.split("/")[3])
+                field = path.rsplit("/", 1)[1]
+                if not disc:
+                    self.send_json(404, {"error": "no such disc"})
+                    return
+                if state.get("refuse_marks"):
+                    self.send_json(500, {"error": "could not save"})
+                    return
+                disc[field] = bool(body.get(field))
+                log.append({"action": field, "value": {"id": disc["id"], field: disc[field]}})
                 self.send_json(200, {"ok": True})
             elif path == "/api/auth/token":
                 if str(body.get("username", "")).strip().lower() == "ana" and body.get("password") == "secret":

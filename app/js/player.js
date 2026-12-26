@@ -370,9 +370,9 @@
   }
 
   function reopen() {
-    var disc = session.disc, resume = session.resume;
+    var disc = session.disc, resume = session.resume, start = session.start;
     teardown();
-    S.player.open(disc, resume);
+    S.player.open(disc, resume, start);
   }
 
   // A step of stream.js in the viewer's language.
@@ -635,10 +635,11 @@
       S$("bar").addEventListener("focusin", renderCaption);
     },
     isOpen: function () { return !!session; },
-    open: function (disc, resume) {
+    // start: { title, chapter } opens a DVD at one of its titles or chapters instead.
+    open: function (disc, resume, start) {
       S.show("player");
       session = {
-        disc: disc, resume: resume, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
+        disc: disc, resume: resume && !start, start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
         status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
         streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
         audible: null, barOpen: false, pop: null
@@ -649,7 +650,7 @@
       S.focus.setScope(S$("sink"));
       S.tv.keepScreenOn(true);
       var current = session;
-      S.api.play(disc.id, resume).then(S.api.player).then(function (info) {
+      S.api.play(disc.id, resume, start).then(S.api.player).then(function (info) {
         if (current !== session) return;
         if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
         startStream(info);
