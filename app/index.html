@@ -115,11 +115,8 @@
 <section id="catalog" class="screen" hidden>
   <header id="catalog-head">
     <img class="logo small" src="img/logo.svg" alt="StreamISO">
-    <div id="detail">
-      <div id="detail-title"></div>
-      <div id="detail-meta" class="muted"></div>
-      <div id="detail-text" class="muted"></div>
-    </div>
+    <!-- The favorites, then a tab for each library the user sees, as on the web page. -->
+    <nav id="catalog-tabs"></nav>
     <!-- Shows or hides the discs already watched / listened to, which are hidden at first. -->
     <button id="catalog-seen" type="button" class="btn" tabindex="-1" data-focusable aria-pressed="false">
       <svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C6.5 5 2.3 8.6 1 12c1.3 3.4 5.5 7 11 7s9.7-3.6 11-7c-1.3-3.4-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>
@@ -129,6 +126,26 @@
     <button id="catalog-settings" type="button" class="btn" tabindex="-1" data-focusable data-t="srv.switch"></button>
   </header>
   <main id="catalog-scroll" data-scroll><div id="catalog-list"></div></main>
+</section>
+<!-- A disc's page, as on the web page: OK on a card opens it, Back closes it (discpage.js). -->
+<section id="disc" class="screen" hidden>
+  <div id="dp-scroll" data-scroll>
+    <div id="dp-art"></div>
+    <div id="dp-hero">
+      <div id="dp-cover"><img id="dp-cover-img" alt=""><span id="dp-progress"></span></div>
+      <div id="dp-main">
+        <img id="dp-logo" alt="" hidden>
+        <h1 id="dp-title"></h1>
+        <div id="dp-facts"></div>
+        <div id="dp-actions" class="row"></div>
+        <div id="dp-resume" class="muted"></div>
+        <p id="dp-tagline"></p>
+        <p id="dp-synopsis"></p>
+        <div id="dp-genres" class="muted"></div>
+      </div>
+    </div>
+    <div id="dp-sections"></div>
+  </div>
 </section>
 
 <section id="player" class="screen" hidden>
@@ -205,6 +222,7 @@
 <script src="js/servers.js"></script>
 <script src="js/login.js"></script>
 <script src="js/catalog.js"></script>
+<script src="js/discpage.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>
 </body>

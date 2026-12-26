@@ -1,6 +1,7 @@
-// The library: a grid of covers, the discs in progress first, then DVDs and then CDs. The discs of a TV season,
-// or of a film on several discs, form one card, which opens a view with those discs. Discs already watched or
-// listened to are hidden until the eye button in the header shows them, as on the web page.
+// The library, as on the web page: a tab for the favorites and one for each library the user sees, and in the
+// tab chosen a grid of covers, the discs in progress first, then DVDs and then CDs. The discs of a TV season, or
+// of a film on several discs, form one card, which opens a view with those discs. Discs already watched or
+// listened to are hidden until the eye button in the header shows them. OK on a disc opens its page.
 (function (S) {
   "use strict";
 
@@ -14,6 +15,11 @@
   var SEEN_KEY = "streamiso.hideSeen";
   var showSeen = false;       // also list the discs already watched / listened to
   try { showSeen = localStorage.getItem(SEEN_KEY) === "0"; } catch (e) { /* storage is optional */ }
+  // The tab chosen last: "favorites", or "library:" and a library's name.
+  var TAB_KEY = "streamiso.tab";
+  var FAVORITES = "favorites", LIBRARY = "library:";
+  var tabKey = "";
+  try { tabKey = localStorage.getItem(TAB_KEY) || ""; } catch (e) { /* storage is optional */ }
 
   // ---------------------------------------------------------------- seasons
   // Season and disc numbers written in a title, e.g. "Friends S01 D02", "Lost - Season 2 Disc 3", "Dexter T1
@@ -100,8 +106,62 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- tabs
+  // The favorites, then the libraries in the order of the settings. None when the server has no library yet.
+  function tabs() {
+    var libraries = (data && data.libraries) || [];
+    if (!libraries.length) return [];
+    return [{ key: FAVORITES, label: S.t("cat.favorites") }].concat(libraries.map(function (l) {
+      return { key: LIBRARY + l.name, label: l.name };
+    }));
+  }
+
+  // The tab shown: the one chosen last, or the first library when it is gone (renamed, removed) or none was.
+  function activeTab() {
+    var list = tabs();
+    if (!list.length) return "";
+    for (var i = 0; i < list.length; i++) if (list[i].key === tabKey) return tabKey;
+    return list.length > 1 ? list[1].key : list[0].key;
+  }
+
+  // The discs of the tab shown (all of them with no tabs).
+  function tabDiscs() {
+    var key = activeTab();
+    if (!key) return data.discs;
+    if (key === FAVORITES) return data.discs.filter(function (d) { return d.favorite; });
+    var name = key.slice(LIBRARY.length);
+    return data.discs.filter(function (d) { return (d.libraries || []).indexOf(name) >= 0; });
+  }
+
+  function renderTabs() {
+    var bar = S.$("catalog-tabs");
+    bar.innerHTML = "";
+    var shown = activeTab();
+    tabs().forEach(function (tab) {
+      var b = element("button", "btn tab" + (tab.key === shown ? " on" : ""), tab.label);
+      b.type = "button";
+      b.tabIndex = -1;
+      b.setAttribute("data-focusable", "");
+      b.setAttribute("data-tab", tab.key);
+      b.setAttribute("aria-selected", tab.key === shown ? "true" : "false");
+      b.addEventListener("click", function () { chooseTab(tab.key); });
+      bar.appendChild(b);
+    });
+  }
+
+  // Shows a tab; the focus stays on it, to choose another.
+  function chooseTab(key) {
+    tabKey = key;
+    try { localStorage.setItem(TAB_KEY, key); } catch (e) { /* lasts until the app closes */ }
+    openKey = null;
+    lastId = null;
+    S.$("catalog-scroll").scrollTop = 0;
+    render();
+    S.focus.focus(S.$("catalog-tabs").querySelector(selector("data-tab", key)));
+  }
+
   function seasonDiscs(key) {
-    return data.discs.filter(function (d) {
+    return tabDiscs().filter(function (d) {
       var s = seasonOf(d);
       return s && s.key === key;
     }).sort(byDiscNumber);
@@ -152,8 +212,8 @@
     var note = disc.id === playing ? S.t("cat.nowOpen") : disc.resume ? S.t("cat.continueAt", { time: S.formatTime(disc.resume.time) }) : "";
     card.appendChild(element("span", "card-resume", note));
 
-    card.addEventListener("click", function () { open(disc); });
-    card.addEventListener("focus", function () { showDetail(disc); });
+    card.addEventListener("click", function () { lastId = disc.id; onOpen(disc); });
+    card.addEventListener("focus", function () { lastId = disc.id; });
     return card;
   }
 
@@ -191,51 +251,9 @@
     card.appendChild(element("span", "card-resume", note));
 
     card.addEventListener("click", function () { toggleSeason(g.key); });
-    card.addEventListener("focus", function () { showGroupDetail(g); });
+    card.setAttribute("aria-label", groupHeading(g));
+    card.addEventListener("focus", function () { lastId = g.key; });
     return card;
-  }
-
-  function showGroupDetail(g) {
-    lastId = g.key;
-    var first = g.discs[0];
-    var seen = g.discs.filter(function (d) { return d.watched; }).length;
-    S.$("detail-title").textContent = groupHeading(g);
-    var meta = [];
-    if (first.year) meta.push(first.year);
-    meta.push(S.t(seen && seen < g.discs.length ? "cat.discsWatched" : "cat.discs", { n: g.discs.length, seen: seen }));
-    if (first.genres && first.genres.length) meta.push(first.genres.join(", "));
-    S.$("detail-meta").textContent = meta.join("  ·  ");
-    S.$("detail-text").textContent = first.synopsis || "";
-  }
-
-  function showDetail(disc) {
-    lastId = disc.id;
-    S.$("detail-title").textContent = disc.title;
-    var meta = [];
-    if (disc.artist) meta.push(disc.artist);
-    if (disc.year) meta.push(disc.year);
-    if (disc.kind === "cd" && disc.track_count) meta.push(S.t("cat.tracks", { n: disc.track_count }));
-    if (disc.genres && disc.genres.length) meta.push(disc.genres.join(", "));
-    S.$("detail-meta").textContent = meta.join("  ·  ");
-    S.$("detail-text").textContent = disc.synopsis || "";
-  }
-
-  function open(disc) {
-    if (!disc.resume) { onOpen(disc, false); return; }
-    S.dialog.show({
-      title: disc.title,
-      text: S.t("cat.stoppedAt", { time: S.formatTime(disc.resume.time) }),
-      buttons: [
-        { label: S.t("cat.continue"), action: function () { onOpen(disc, true); } },
-        { label: S.t("cat.startOver"), action: function () { onOpen(disc, false); } },
-        // leaves "Continue watching"; the catalog reloads with the focus on the disc in its own section
-        { label: S.t("cat.removeContinue"), action: function () {
-          lastId = disc.id;
-          S.api.clearResume(disc.id).then(S.catalog.show, S.catalog.show);
-        } }
-      ],
-      onBack: function () {}
-    });
   }
 
   function addSection(list, title, items, playing) {
@@ -301,7 +319,7 @@
   // The eye button's words: "watched" for DVDs, "listened" for CDs, "played" for a mix.
   function seenLabel() {
     var hasCd = false, hasDvd = false;
-    (data ? data.discs : []).forEach(function (d) { if (d.kind === "cd") hasCd = true; else hasDvd = true; });
+    (data ? tabDiscs() : []).forEach(function (d) { if (d.kind === "cd") hasCd = true; else hasDvd = true; });
     var word = hasCd && !hasDvd ? "Listened" : hasCd ? "Played" : "Watched";
     var btn = S.$("catalog-seen");
     // says what is on screen: "Hide watched" (on) while they are hidden, "Show watched" while shown
@@ -320,7 +338,7 @@
   // The library: discs in progress first, in a section of their own (even when already watched; one of a season
   // also stays in its season's card), then the DVDs and the CDs that are not hidden.
   function renderLibrary(list) {
-    var discs = data.discs;
+    var discs = tabDiscs();
     var progress = discs.filter(function (d) { return d.resume; });
     var grouped = {};
     collapse(discs).forEach(function (it) {
@@ -339,11 +357,14 @@
     });
     if (discs.length && !list.querySelector(".card")) {
       list.appendChild(element("div", "empty", S.t(hidden ? "cat.allPlayed" : "cat.empty")));
+    } else if (!discs.length && data.discs.length) {
+      list.appendChild(element("div", "empty", S.t(activeTab() === FAVORITES ? "cat.noFavorites" : "cat.emptyLibrary")));
     }
   }
 
   // The library, with the open season's discs after its card.
   function render() {
+    renderTabs();
     seenLabel();
     var list = S.$("catalog-list");
     list.innerHTML = "";
@@ -361,11 +382,9 @@
     if (!data.discs.length) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
-    if (!list.querySelector(".card")) {
-      ["detail-title", "detail-meta", "detail-text"].forEach(function (id) { S.$(id).textContent = ""; });
-    }
     loadCovers(list);
-    S.focus.setScope(S.$("catalog"), again || list.querySelector(".card") || S.$("catalog-seen"));
+    S.focus.setScope(S.$("catalog"), again || list.querySelector(".card") || S.$("catalog-tabs").querySelector(".tab.on") ||
+      S.$("catalog-seen"));
   }
 
   function load(answer) {
@@ -417,6 +436,7 @@
       return S.api.discs().then(load, showError).then(S.splashDone, S.splashDone);
     },
     seasonOf: seasonOf,
+    tab: activeTab,
     isSeasonOpen: function () { return !!openKey; },
     showsSeen: function () { return showSeen; },
     handleKey: function (name) {

@@ -47,9 +47,21 @@
     return best;
   }
 
+  // Scrolls a row of a disc's page ([data-hscroll]) sideways just enough to show the element.
+  function revealAcross(el) {
+    var row = el.parentElement;
+    while (row && !row.hasAttribute("data-hscroll")) row = row.parentElement;
+    if (!row) return;
+    var r = el.getBoundingClientRect();
+    var b = row.getBoundingClientRect();
+    if (r.left < b.left + MARGIN) row.scrollLeft -= b.left + MARGIN - r.left;
+    else if (r.right > b.right - MARGIN) row.scrollLeft += r.right - (b.right - MARGIN);
+  }
+
   // Scrolls the nearest [data-scroll] box just enough to show the element, with the section title above the
   // first row when there is one.
   function reveal(el) {
+    revealAcross(el);
     var box = el.parentElement;
     while (box && !box.hasAttribute("data-scroll")) box = box.parentElement;
     if (!box) return;

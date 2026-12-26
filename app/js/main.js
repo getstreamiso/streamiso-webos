@@ -1,11 +1,12 @@
 // Starts the app and sends every key to whatever is on screen.
 //
 // The way through: the servers screen (the first time, or to switch) -> a server's login, when the TV is not
-// logged in there -> its library -> the player. The server last used opens by itself the next time.
+// logged in there -> its library -> a disc's page -> the player, and back the same way. The server last used
+// opens by itself the next time.
 (function (S) {
   "use strict";
 
-  var SCREENS = ["servers", "settings", "login", "catalog", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "player"];
   var current = null;
   var startedAt = Date.now();
   var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
@@ -31,7 +32,7 @@
   S.currentScreen = function () { return current; };
 
   function controller() {
-    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login }[current] || S.catalog;
+    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage }[current] || S.catalog;
   }
 
   function onKeyDown(e) {
@@ -99,10 +100,15 @@
     S.servers.init();
     S.login.init();
     S.catalog.init({
-      open: function (disc, resume) { S.player.open(disc, resume); },
+      open: function (disc) { S.discPage.open(disc); },
       servers: function () { S.servers.show(); }
     });
-    S.player.init({ exit: function () { S.catalog.show(); } });
+    S.discPage.init({
+      play: function (disc, resume, start) { S.player.open(disc, resume, start); },
+      back: function () { S.catalog.show(); }
+    });
+    // Leaving a disc returns to its page.
+    S.player.init({ exit: function () { S.discPage.reopen(); } });
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) S.player.onHidden();

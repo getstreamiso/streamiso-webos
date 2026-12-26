@@ -54,19 +54,27 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 
 | Where | Arrows and OK | Back |
 |---|---|---|
-| Catalog | Move and open | Leave the app |
+| Catalog | Move; OK on a tab shows that library, on a disc opens its page | Leave the app |
 | A season open in the grid | Move and open | Close the season (the focus back on its card) |
+| A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra) or marks | Return to the library, the focus on its card |
 | Servers | Move and open | Return to the library, or leave the app when no server is open |
 | A server's form, the login | Move, OK to type | Return to the servers |
 | DVD menu, bar closed | Go to the disc's menu | Open the bar |
 | DVD film, bar closed | Up, Down and OK open the bar. Left and Right go to the disc | Return: the menu of what is playing |
 | DVD, bar open | Move between the controls | Close the bar |
 | Blu-ray, bar closed | Go to the disc (its menu, or its pop-up menu over the film) | Open the bar |
-| CD | Move through the tracks and controls | Return to the catalog |
+| CD | Move through the tracks and controls | Return to the disc's page |
 
 - The discs of a TV season (`Show S02 D1`, or a season set in StreamISO's editor) form one card, as on StreamISO's web
   page. OK opens the season's discs right after its card, in disc order, and the cards after it move on; OK on its card
-  again, or Back, closes them. Leaving a disc returns to its season, still open.
+  again, or Back, closes them. Back from a disc's page returns to its season, still open.
+- The tabs are the favorites, then the libraries the account sees, from `/api/discs` (`libraries`, and each disc's
+  `libraries`). The tab chosen is kept (`streamiso.tab`); a library gone gives way to the first one.
+- A disc's page shows at once what the library knows of the disc, then what `GET /api/disc/<id>` adds: a CD's
+  tracks, a DVD's episodes, chapters, extras and easter eggs, its people and its technical details. A chapter, an
+  episode or an extra plays with `{ "title": n, "chapter": n }`. While chapter stills are being made, the page asks
+  again every 3 seconds and they appear as they come. Down past the last row scrolls to what is below it. The play key
+  plays the disc from its page. Leaving a disc (Stop, the back arrow in the bar) returns to its page.
 - A DVD starts with the bar closed, so it never covers the disc's own menu. Info opens it, and so do Up or Down during a
   film and Back in a menu. The bar closes by itself after 6 seconds, and then the arrows go to the disc's menu again.
 - **Return** (Back during a film, or the Return button in the bar) asks StreamISO for the Root menu of the part of the
@@ -110,7 +118,7 @@ The focus stays in the app, which takes it back whenever the stream's page asks 
 ## Tested and not tested
 
 **Tested in a headless Chrome (GitHub Actions), against the simulated server:** focus movement, the rule for each key, the opening order
-(`resume_apply`, then `start`), the errors and the first launch, the second address, logging in and reconnecting a stream that stops.
+(`resume_apply`, then `start`), the library's tabs, a disc's page, the errors and the first launch, the second address, logging in and reconnecting a stream that stops.
 
 **Tested against the real player, in Chromium 69 with H.264** (Electron 4, on a PC, with the same stream page and the
 same iframe code as the Samsung app): the page connects, says `video-ready` and `audio-state` within 2 seconds, and

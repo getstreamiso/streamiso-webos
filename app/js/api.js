@@ -249,7 +249,19 @@
     },
     // Forgets where a disc was left, so it leaves "Continue watching".
     clearResume: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/resume/clear", {}); },
-    play: function (id, resume) { return request(base, SESSION + "/play/" + encodeURIComponent(id), { resume: !!resume }); },
+    // A disc's page: what the library says of it, plus a CD's tracks, a DVD's titles, chapters and episodes, and its people.
+    detail: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id)); },
+    setWatched: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/watched", { watched: !!on }); },
+    setFavorite: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/favorite", { favorite: !!on }); },
+    // start: { title, chapter } opens a DVD there (from 1) instead of where it was left.
+    play: function (id, resume, start) {
+      var body = { resume: !!resume && !start };
+      if (start) {
+        body.title = start.title;
+        if (start.chapter) body.chapter = start.chapter;
+      }
+      return request(base, SESSION + "/play/" + encodeURIComponent(id), body);
+    },
     // What is open in the session: the stream's address, the disc and, for a CD, its tracks.
     player: function () { return request(base, SESSION).then(function (data) { return data.player || {}; }); },
     status: function () { return request(base, SESSION + "/status"); },
