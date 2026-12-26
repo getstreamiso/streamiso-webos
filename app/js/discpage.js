@@ -76,6 +76,7 @@
   function drawHero(d) {
     var cd = d.kind === "cd";
     S.$("dp-cover").className = cd ? "cd" : "";
+    S.$("dp-hero").className = cd ? "cd" : "";
     var cover = S.$("dp-cover-img");
     cover.src = S.api.coverUrl(d);
     cover.className = d.cover_fill ? "fill" : "";

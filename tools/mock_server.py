@@ -113,6 +113,31 @@ def say(user, text=None, reaction=None):
     return message
 
 
+# The account's one playlist: a DVD's title, a CD's track and a disc gone from the library.
+PLAYLIST = {"id": "pl1", "name": "Sunday night", "items": [
+    {"disc": "d00000000002", "title": 1, "chapter": 0, "track": 0, "disc_title": "Moonlit Marmalade", "kind": "dvd", "format": "dvd",
+     "cover": "/api/cover/d00000000002?v=1", "duration": 5400},
+    {"disc": "c00000000001", "title": 0, "chapter": 0, "track": 2, "disc_title": "Harbour Songs", "kind": "cd", "format": "cd",
+     "cover": "/api/cover/c00000000001?v=1", "duration": 200, "name": "Paper Lanterns"},
+    {"disc": "gone0000000", "title": 0, "chapter": 0, "track": 0, "missing": True}]}
+
+
+def playlist_view(full):
+    out = {"id": PLAYLIST["id"], "name": PLAYLIST["name"], "count": len(PLAYLIST["items"]),
+           "covers": [it["cover"] for it in PLAYLIST["items"] if it.get("cover")]}
+    if full:
+        out["items"] = PLAYLIST["items"]
+    return out
+
+
+def open_queue(at):
+    """Opens the playlist's item at in the session, as the server does when the playlist plays or moves on."""
+    item = PLAYLIST["items"][at]
+    state.update({"disc": find(item["disc"]), "queue": at, "resume": False, "opened_at": time.time(), "started": False,
+                  "paused": True, "time": 0.0, "track": max(item["track"] - 1, 0), "in_menu": item["kind"] != "dvd",
+                  "tick": time.time()})
+
+
 def session_view():
     disc = state["disc"]
     bia = {"user": BIA}
@@ -239,6 +264,16 @@ def status():
     if not vlc_ready():
         return {"state": "offline"}
     advance()
+    out = disc_status(disc)
+    if state.get("queue") is not None:
+        playable = [i for i, it in enumerate(PLAYLIST["items"]) if not it.get("missing")]
+        out["disc"] = disc["id"]
+        out["playlist"] = {"id": PLAYLIST["id"], "name": PLAYLIST["name"], "index": playable.index(state["queue"]),
+                           "pos": state["queue"], "count": len(playable)}
+    return out
+
+
+def disc_status(disc):
     vlc_state = "paused" if state["paused"] else "playing"
     if disc["kind"] == "cd":
         tracks = disc["mock_tracks"]
@@ -270,7 +305,16 @@ def command(action, value):
     if not vlc_ready():
         return 503, {"error": "VLC is not ready"}
     advance()
-    if action == "start":
+    if action in ("playlist_next", "playlist_prev"):
+        playable = [i for i, it in enumerate(PLAYLIST["items"]) if not it.get("missing")]
+        if state.get("queue") is None:
+            return 409, {"error": "No playlist is playing", "code": "no_playlist"}
+        at = playable.index(state["queue"]) + (1 if action == "playlist_next" else -1)
+        if at < 0 or at >= len(playable):
+            return 409, {"error": "There is no other item", "code": "playlist_edge"}
+        open_queue(playable[at])
+        return 200, {"ok": True}
+    elif action == "start":
         if state["fail_start"] > 0:
             state["fail_start"] -= 1
             return 503, {"error": "VLC is not ready"}
@@ -445,6 +489,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, group)
             elif path == "/api/sessions/2/status":
                 self.send_json(200, status())
+            elif path == "/api/playlists":
+                self.send_json(200, {"playlists": [] if state.get("no_playlists") else [playlist_view(False)]})
+            elif path == "/api/playlists/" + PLAYLIST["id"]:
+                self.send_json(200, playlist_view(True))
+            elif path.startswith("/api/playlists/"):
+                self.send_json(404, {"error": "no such playlist", "code": "no_such_playlist"})
             elif path == "/healthz":
                 self.send_json(200, {"ok": True, "version": "mock"})
             elif path == "/_mock/log":
@@ -500,13 +550,23 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 state.update({"disc": disc, "resume": bool(body.get("resume")), "opened_at": time.time(), "started": False,
                               "paused": True, "time": 0.0, "track": 0, "in_menu": True, "tick": time.time(),
-                              "together": bool(body.get("together"))})
+                              "together": bool(body.get("together")), "queue": None})
                 played = {"id": disc["id"], "resume": bool(body.get("resume"))}
                 for key in ("title", "chapter", "together"):
                     if key in body:
                         played[key] = body[key]
                 log.append({"action": "play", "value": played})
                 self.send_json(200, {"session": "2", "player_url": "/player?session=2", "title": disc["title"], "kind": disc["kind"]})
+            elif path == "/api/playlists/" + PLAYLIST["id"] + "/play":
+                start = int(body.get("from") or 0)
+                at = next((i for i, it in enumerate(PLAYLIST["items"]) if i >= start and not it.get("missing")), None)
+                if at is None:
+                    self.send_json(409, {"error": "Nothing in the playlist can play", "code": "playlist_empty"})
+                    return
+                open_queue(at)
+                log.append({"action": "playlist_play", "value": {"id": PLAYLIST["id"], "from": start}})
+                self.send_json(200, {"session": "2", "player_url": "/player?session=2", "title": state["disc"]["title"],
+                                     "kind": state["disc"]["kind"]})
             elif re.match(r"^/api/disc/[^/]+/resume/clear$", path):
                 disc = find(path.split("/")[3])
                 if not disc:

@@ -19,7 +19,10 @@
   try { showSeen = localStorage.getItem(SEEN_KEY) === "0"; } catch (e) { /* storage is optional */ }
   // The tab chosen last: "favorites", or "library:" and a library's name.
   var TAB_KEY = "streamiso.tab";
-  var FAVORITES = "favorites", LIBRARY = "library:";
+  var FAVORITES = "favorites", PLAYLISTS = "playlists", LIBRARY = "library:";
+  var onPlaylist = null;
+  var playlistsShown = 0;     // counts the times the Playlists tab was drawn, so an old answer is dropped
+  var tabJustChosen = false;  // the Playlists tab was just chosen: the focus stays on it
   var tabKey = "";
   try { tabKey = localStorage.getItem(TAB_KEY) || ""; } catch (e) { /* storage is optional */ }
 
@@ -138,7 +141,7 @@
   function tabs() {
     var libraries = (data && data.libraries) || [];
     if (!libraries.length) return [];
-    return [{ key: FAVORITES, label: S.t("cat.favorites") }].concat(libraries.map(function (l) {
+    return [{ key: FAVORITES, label: S.t("cat.favorites") }, { key: PLAYLISTS, label: S.t("cat.playlists") }].concat(libraries.map(function (l) {
       return { key: LIBRARY + l.name, label: l.name };
     }));
   }
@@ -148,7 +151,7 @@
     var list = tabs();
     if (!list.length) return "";
     for (var i = 0; i < list.length; i++) if (list[i].key === tabKey) return tabKey;
-    return list.length > 1 ? list[1].key : list[0].key;
+    return list.length > 2 ? list[2].key : list[0].key;
   }
 
   // The discs of the tab shown (all of them with no tabs).
@@ -156,6 +159,7 @@
     var key = activeTab();
     if (!key) return data.discs;
     if (key === FAVORITES) return data.discs.filter(function (d) { return d.favorite; });
+    if (key === PLAYLISTS) return [];
     var name = key.slice(LIBRARY.length);
     return data.discs.filter(function (d) { return (d.libraries || []).indexOf(name) >= 0; });
   }
@@ -182,6 +186,7 @@
     try { localStorage.setItem(TAB_KEY, key); } catch (e) { /* lasts until the app closes */ }
     openKey = null;
     lastId = null;
+    tabJustChosen = true;
     S.$("catalog-scroll").scrollTop = 0;
     render();
     S.focus.focus(S.$("catalog-tabs").querySelector(selector("data-tab", key)));
@@ -423,12 +428,59 @@
     }
   }
 
+  // The Playlists tab: a card for each of the account's playlists (made on the web page). A press opens one.
+  function renderPlaylists(list) {
+    var mine = ++playlistsShown;
+    S.api.playlists().then(function (all) {
+      if (mine !== playlistsShown || activeTab() !== PLAYLISTS) return;
+      if (!all.length) { list.appendChild(element("div", "empty", S.t("cat.noPlaylists"))); return; }
+      var grid = element("div", "grid");
+      all.forEach(function (p) {
+        var card = element("button", "card cd playlist");
+        card.type = "button";
+        card.tabIndex = -1;
+        card.setAttribute("data-focusable", "");
+        card.setAttribute("data-playlist", String(p.id));
+        var cover = element("span", "cover");
+        if (p.covers && p.covers.length) {
+          var img = document.createElement("img");
+          img.alt = "";
+          img.className = "fill";
+          img.src = S.api.mediaUrl(p.covers[0]);
+          cover.appendChild(img);
+        }
+        cover.appendChild(element("span", "tag", S.t(p.count === 1 ? "pls.item" : "pls.items", { n: p.count })));
+        card.appendChild(cover);
+        card.appendChild(element("span", "card-title", p.name));
+        card.appendChild(element("span", "card-resume", ""));
+        card.addEventListener("click", function () { lastId = "pl:" + p.id; onPlaylist(p.id); });
+        card.addEventListener("focus", function () { lastId = "pl:" + p.id; });
+        grid.appendChild(card);
+      });
+      list.appendChild(grid);
+      var again = lastId && lastId.indexOf("pl:") === 0 && grid.querySelector(selector("data-playlist", lastId.slice(3)));
+      // the focus moves to the cards, but stays on the tab just chosen (to choose another)
+      if (!tabJustChosen) S.focus.setScope(S.$("catalog"), again || grid.firstChild);
+      tabJustChosen = false;
+    }, function () {
+      if (mine === playlistsShown) list.appendChild(element("div", "empty", S.t("cat.playlistsFailed")));
+    });
+  }
+
   // The library, with the open season's discs after its card.
   function render() {
     renderTabs();
     seenLabel();
     var list = S.$("catalog-list");
     list.innerHTML = "";
+    var playlistsTab = activeTab() === PLAYLISTS;
+    if (!playlistsTab) tabJustChosen = false;
+    S.$("catalog-seen").hidden = playlistsTab;
+    if (playlistsTab) {
+      renderPlaylists(list);
+      S.focus.setScope(S.$("catalog"), S.$("catalog-tabs").querySelector(".tab.on"));
+      return;
+    }
     renderLibrary(list);
     if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
     var again = null;
@@ -440,7 +492,7 @@
       var inSeason = disc && seasonOf(disc);
       if (inSeason) again = list.querySelector(selector("data-group", inSeason.key));
     }
-    if (!data.discs.length) {
+    if (!data.discs.length && !list.querySelector(".empty")) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
     loadCovers(list);
@@ -488,6 +540,7 @@
     init: function (handlers) {
       onOpen = handlers.open;
       onJoin = handlers.join;
+      onPlaylist = handlers.playlist;
       onServers = handlers.servers;
       S.$("catalog-settings").addEventListener("click", onServers);
       S.$("catalog-seen").addEventListener("click", toggleSeen);

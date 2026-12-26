@@ -182,6 +182,16 @@
     var playing = session.status && session.status.state === "playing";
     if (playing !== wanted) toggle();
   }
+  // The previous or next item of the playlist playing.
+  function queueStep(direction) {
+    var q = session.status && session.status.playlist;
+    if (!q) return;
+    var to = q.index + direction;
+    if (to < 0 || to >= q.count) { osd(S.t("pl.notHere")); return; }
+    osd(S.t(direction > 0 ? "pl.queueNext" : "pl.queuePrev"));
+    fire(direction > 0 ? "playlist_next" : "playlist_prev");
+  }
+
   function step(direction) {
     osd(S.t(direction > 0 ? "pl.next" : "pl.previous"));
     fire(direction > 0 ? "chapter_next" : "chapter_prev");
@@ -198,6 +208,8 @@
     subs: function (button) { openPop(button, S.t("pl.subtitles"), session.status && session.status.subtitles, "subtitle"); },
     menu: function () { fire("menu"); closeBar(); },
     together: function (button) { openTogether(button); },
+    qprev: function () { queueStep(-1); },
+    qnext: function () { queueStep(1); },
     // the menu of the part that is playing, as the Menu key of a DVD remote: often the one it was started from
     back: function () { closeBar(); sendReturn(); },
     leave: function () { leave(); }
@@ -468,6 +480,9 @@
     } else if (typeof st.chapter === "number") {
       extra = S.t("pl.chapter", { n: st.chapter + 1 });
     }
+    var q = st.playlist;
+    if (q) extra = (extra ? extra + "  \u00b7  " : "") + S.t("pl.queue", { name: q.name, i: q.index + 1, n: q.count });
+    S$("bar").classList.toggle("queue-on", !!q);
     S$("bar-extra").textContent = extra;
   }
 
@@ -525,6 +540,12 @@
     if (steps.hidden) return;
     var at = !session.vlcUp ? 0 : !session.streamReady ? 1 : 2;
     var items = steps.children;
+    // a CD has no picture: its sound connects
+    var connecting = session.kind === "cd" ? "splash.connectingSound" : "splash.connecting";
+    if (items[1] && items[1].getAttribute("data-t") !== connecting) {
+      items[1].setAttribute("data-t", connecting);
+      items[1].textContent = S.t(connecting);
+    }
     for (var i = 0; i < items.length; i++) {
       items[i].className = i < at ? "done" : i === at ? "now" : "";
     }
@@ -671,8 +692,7 @@
         current.discId = st.disc;
         S.api.player().then(function (info) {
           if (current !== session) return;
-          current.info = info;
-          S$("bar-title").textContent = info.title || "";
+          switchDisc(current, info);
         }, function () { /* the old title stays */ });
       }
       if (st.disc) current.discId = st.disc;
@@ -695,6 +715,20 @@
         });
       }
     });
+  }
+
+  // Another disc opened in the session by itself (the next of a season, the next item of a playlist): the bar
+  // names it, and a CD after a DVD (or the other way round) shows as one.
+  function switchDisc(current, info) {
+    current.info = info;
+    current.disc = S.catalog.disc(info.id) || { id: info.id, kind: info.kind, format: info.format, title: info.title };
+    current.kind = info.kind === "cd" ? "cd" : "dvd";
+    current.bluray = info.format === "bluray";
+    current.track = -1;
+    document.body.classList.toggle("cd-mode", current.kind === "cd");
+    S$("bar-title").textContent = info.title || "";
+    if (current.kind === "cd") buildCd(info);
+    else S$("cd").hidden = true;
   }
 
   function startStream(info) {
@@ -843,9 +877,10 @@
   function leave() {
     if (S.dialog.isOpen()) S.dialog.close();
     var joined = !!(session && session.joined);
+    var playlist = !!(session && session.playlist);
     if (!joined) S.api.stop().catch(function () { /* the library shows if the server is gone */ });
     teardown();
-    onExit(joined);
+    onExit(joined, playlist);
   }
 
   // --------------------------------------------------------------------- the API
@@ -892,7 +927,10 @@
     S.focus.setScope(S$("sink"));
     S.tv.keepScreenOn(true);
     var current = session;
-    var opening = joinId ? (S.api.join(joinId), S.api.player()) : S.api.play(disc.id, resume, start).then(S.api.player);
+    session.playlist = start && start.playlist ? start.playlist : null;
+    var opening = joinId ? (S.api.join(joinId), S.api.player())
+      : session.playlist ? S.api.playPlaylist(start.playlist, start.from).then(S.api.player)
+      : S.api.play(disc.id, resume, start).then(S.api.player);
     opening.then(function (info) {
       if (current !== session) return;
       if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
