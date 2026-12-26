@@ -78,10 +78,11 @@
   }
 
   // token: the login to send; undefined for the current server's, "" for none.
-  function request(at, path, body, timeoutMs, token) {
+  // method: "PUT" instead of POST, for a body that replaces a setting.
+  function request(at, path, body, timeoutMs, token, method) {
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, timeoutMs || TIMEOUT_MS);
-    var options = { method: body === undefined ? "GET" : "POST", signal: controller.signal, headers: {} };
+    var options = { method: body === undefined ? "GET" : method || "POST", signal: controller.signal, headers: {} };
     if (token === undefined) token = current() ? current().token : "";
     if (token) options.headers.Authorization = "Bearer " + token;
     if (body !== undefined) {
@@ -251,12 +252,17 @@
     clearResume: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/resume/clear", {}); },
     // A disc's page: what the library says of it, plus a CD's tracks, a DVD's titles, chapters and episodes, and its people.
     detail: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id)); },
+    // A person's page: { name, biography, birthday, deathday, place_of_birth, photo, discs: [{ id, role, kind }] }.
+    person: function (id) { return request(base, "/api/person/" + encodeURIComponent(id)); },
+    // The menu, audio and subtitle languages a DVD opens with, for this account: { menu, audio, subtitles }, each
+    // a code, "" for the default, and subtitles may be "off".
+    setLangs: function (id, langs) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/langs", langs, TIMEOUT_MS, undefined, "PUT"); },
     setWatched: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/watched", { watched: !!on }); },
     setFavorite: function (id, on) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/favorite", { favorite: !!on }); },
     // start: { title, chapter } opens a DVD there (from 1) instead of where it was left.
     play: function (id, resume, start) {
       var body = { resume: !!resume && !start };
-      if (start) {
+      if (start && start.title) {
         body.title = start.title;
         if (start.chapter) body.chapter = start.chapter;
       }

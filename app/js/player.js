@@ -138,24 +138,6 @@
     osd((seconds > 0 ? "+" : "−") + Math.abs(seconds) + " s   " + S.formatTime(target));
     fire("seek", Math.floor(target));
   }
-  function setVolume(delta) {
-    var st = session.status;
-    var volume = Math.max(0, Math.min(100, (st && typeof st.volume === "number" ? st.volume : 100) + delta));
-    if (st) st.volume = volume;
-    osd(S.t("pl.volume", { n: volume }));
-    fire("volume", volume);
-  }
-  function toggleMute() {
-    var st = session.status;
-    var volume = st && typeof st.volume === "number" ? st.volume : 100;
-    if (volume > 0) {
-      session.premute = volume;
-      setVolume(-volume);
-      osd(S.t("pl.muted"));
-    } else {
-      setVolume(session.premute || 100);
-    }
-  }
 
   // The progress line: each press moves a preview, and the jump happens when the presses stop. Holding the
   // key moves faster, because a film is too long to cross in steps of 10 seconds.
@@ -206,9 +188,6 @@
     back10: function () { seekBy(-10); },
     fwd10: function () { seekBy(10); },
     toggle: toggle,
-    voldown: function () { setVolume(-5); },
-    volup: function () { setVolume(5); },
-    mute: toggleMute,
     commit: commitScrub,
     audio: function (button) { openPop(button, S.t("pl.audio"), session.status && session.status.audio, "audio"); },
     subs: function (button) { openPop(button, S.t("pl.subtitles"), session.status && session.status.subtitles, "subtitle"); },
@@ -331,7 +310,8 @@
   }
 
   function buildCd(info) {
-    S$("cd-cover").src = info.cover ? absolute(info.cover) : S.api.coverUrl(session.disc);
+    // an <img> sends no login: the cover carries the media token
+    S$("cd-cover").src = info.cover ? S.api.mediaUrl(info.cover) : S.api.coverUrl(session.disc);
     S$("cd-title").textContent = info.title || "";
     S$("cd-artist").textContent = info.artist || "";
     var list = S$("cd-tracks");
@@ -356,7 +336,6 @@
     S$("bar").hidden = false;
   }
 
-  function absolute(path) { return /^https?:/i.test(path) ? path : S.api.server() + path; }
 
   // ---------------------------------------------------------------------- errors
   function failure(title, text, retry) {
@@ -397,6 +376,9 @@
       if (current !== session) return;
       var first = current.info.resume ? S.api.cmd("resume_apply") : Promise.resolve();
       first.then(function () { return S.api.cmd("start"); }).then(function () {
+        // a CD opened at one of its tracks (from its page): that track, once it plays
+        if (current.start && current.start.track) return S.api.cmd("track", current.start.track - 1).catch(function () {});
+      }).then(function () {
         if (current !== session) return;
         started();
       }, function () {
@@ -635,7 +617,7 @@
       S$("bar").addEventListener("focusin", renderCaption);
     },
     isOpen: function () { return !!session; },
-    // start: { title, chapter } opens a DVD at one of its titles or chapters instead.
+    // start: { title, chapter } opens a DVD at one of its titles or chapters instead; { track } a CD at a track.
     open: function (disc, resume, start) {
       S.show("player");
       session = {

@@ -6,7 +6,7 @@
 (function (S) {
   "use strict";
 
-  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "player"];
   var current = null;
   var startedAt = Date.now();
   var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
@@ -32,7 +32,7 @@
   S.currentScreen = function () { return current; };
 
   function controller() {
-    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage }[current] || S.catalog;
+    return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage, person: S.person }[current] || S.catalog;
   }
 
   function onKeyDown(e) {

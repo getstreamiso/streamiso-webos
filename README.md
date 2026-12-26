@@ -113,8 +113,9 @@ in there.
 
 The library works as StreamISO's web page does: a tab for your favorites and one for each library your account sees,
 and OK on a disc opens its page, with its backdrop, details, **Play** (or **Continue** and **Start over**), **Watched**
-and **Favorite**, and below them the episodes, chapters (with their stills), extras, tracks, cast and technical details.
-OK on a chapter, an episode or an extra plays from there. Back returns to the library, and leaving a disc returns to
+and **Favorite**, and below them the episodes, chapters (with their stills), extras, tracks, the menu, audio and
+subtitle languages, cast and technical details. OK on a chapter, an episode, an extra or a CD's track plays from there,
+and on a person opens their page with the discs they are in. Back returns to the library, and leaving a disc returns to
 its page.
 
 While a disc opens, the TV shows its cover, its name and where the opening is: **Opening the disc**, then

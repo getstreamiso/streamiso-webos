@@ -14,8 +14,9 @@
 
   S.dialog = {
     isOpen: function () { return !!open; },
-    // options: { title, text, buttons: [{ label, action }], onBack }. Without onBack, Back does nothing, for
-    // the times when the viewer has to choose.
+    // options: { title, text, buttons: [{ label, action }], onBack, list, focus }. Without onBack, Back does
+    // nothing, for the times when the viewer has to choose. list: the buttons one under the other, for a choice
+    // among many; focus: the index of the button to focus first.
     show: function (options) {
       var previous = open ? open.previous : S.focus.state();
       open = { previous: previous, onBack: options.onBack };
@@ -23,6 +24,8 @@
       S.$("dialog-text").textContent = options.text || "";
       var row = S.$("dialog-buttons");
       row.innerHTML = "";
+      row.className = options.list ? "list" : "row";
+      row.scrollTop = 0;
       options.buttons.forEach(function (b) {
         var button = document.createElement("button");
         button.type = "button";
@@ -37,7 +40,7 @@
         row.appendChild(button);
       });
       S.$("dialog").hidden = false;
-      S.focus.setScope(S.$("dialog"));
+      S.focus.setScope(S.$("dialog"), options.focus !== undefined ? row.children[options.focus] : undefined);
     },
     close: close,
     handleKey: function (name) {

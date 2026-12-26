@@ -1,8 +1,9 @@
 // A disc's page, as on the web page: its backdrop across the top (or its cover, blurred), the cover, the logo
 // (or the title), the year, runtime, age rating and rating, the buttons (play or continue, start over, remove
 // from Continue, watched, favorite), the tagline, synopsis and genres, and below them a CD's tracks or a DVD's
-// episodes, chapters, extras and easter eggs (OK plays one), the cast and crew along a row, and the disc's
-// technical details. OK on a disc in the library opens it; Back returns to the library.
+// episodes, chapters, extras and easter eggs (OK plays one), the cast and crew along a row (OK opens a person's
+// page), and the disc's technical details. OK on a disc in the library opens it; Back returns to where it was
+// opened from: the library, or a person's page.
 //
 // It shows at once what the library knows of the disc, then fills in what GET /api/disc/<id> adds. A DVD whose
 // chapters' stills are still being made asks again every few seconds, and the stills appear as they come.
@@ -13,6 +14,7 @@
   var opening = 0;          // counts the pages opened, so the answer of one closed meanwhile is dropped
   var poll = null;
   var onPlay = null, onBack = null;
+  var trail = [];           // how to go back to the pages before this one (a person's), the last on top
   var marked = {};          // watched / favorite changed on this page: an answer asked for before still says the old
   var POLL_MS = 3000;
   var SCROLL_STEP = 360;
@@ -51,15 +53,8 @@
     return ((words[0] || "").charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : "")).toUpperCase();
   }
 
-  // A language's name in the app's language ("Português"), or its code when the TV does not know it.
-  function langName(code) {
-    if (!code) return S.t("dp.langUnknown");
-    try {
-      var name = new Intl.DisplayNames([S.language()], { type: "language" }).of(code);
-      if (name) return name.charAt(0).toUpperCase() + name.slice(1);
-    } catch (e) { /* older engines have no Intl.DisplayNames */ }
-    return code;
-  }
+  // A language's name in the app's language ("Português").
+  function langName(code) { return code ? S.langName(code) : S.t("dp.langUnknown"); }
 
   // "2.0", "5.1": a sound track's channels as a disc's box says them.
   function channelsText(n) {
@@ -280,7 +275,71 @@
       list.appendChild(sec);
     });
     fillStills(dvd.thumbs || {});
+    drawLangs(list, disc, main);
     drawTech(list, main);
+  }
+
+  // The menu, audio and subtitle languages the disc opens with, for this account, as on the web page: the default
+  // (the settings', or the disc's own) or one the disc has. A choice shows only when the disc has more than one
+  // language for it (subtitles: any). OK on one lists its languages; the one chosen is kept at once.
+  function drawLangs(list, d, main) {
+    var dvd = d.dvd, chosen = d.langs, defaults = d.default_langs || { menu: "", audio: "", subtitles: "" };
+    if (!chosen) return;
+    var codes = function (all, keep) {
+      var out = [];
+      all.forEach(function (c) { if (c && out.indexOf(c) < 0) out.push(c); });
+      if (keep && keep !== "off" && out.indexOf(keep) < 0) out.push(keep);  // chosen in another title
+      return out;
+    };
+    var menus = codes(dvd.menu_languages || [], chosen.menu);
+    var audio = codes((main.audio || []).map(function (a) { return a.lang; }), chosen.audio);
+    var subs = codes((main.subtitles || []).map(function (s) { return s.lang; }), chosen.subtitles);
+    var named = function (code) { return code === "" ? S.t("dp.langByDisc") : code === "off" ? S.t("dp.subsOff") : langName(code); };
+    var dflt = function (field) { return S.t("dp.langDefault", { lang: named(defaults[field]) }); };
+    var choices = [];
+    if (menus.length > 1) choices.push(["menu", S.t("dp.menuLang"), menus]);
+    if ((main.audio || []).length > 1) choices.push(["audio", S.t("dp.audio"), audio]);
+    if ((main.subtitles || []).length > 0) choices.push(["subtitles", S.t("dp.subtitles"), ["off"].concat(subs)]);
+    if (!choices.length) return;
+    var sec = section(S.t("dp.langs"), S.t("dp.langsNote"));
+    sec.className += " dp-langs";
+    var row = element("div", "row");
+    choices.forEach(function (c) {
+      var field = c[0], value = chosen[field] || "";
+      var b = button("btn", undefined, "lang:" + field, function () {
+        var options = [""].concat(c[2]);
+        S.dialog.show({
+          title: c[1], list: true, focus: Math.max(0, options.indexOf(value)), onBack: function () {},
+          buttons: options.map(function (code) {
+            return { label: (code === value ? "\u2713 " : "") + (code === "" ? dflt(field) : named(code)), action: function () { chooseLang(field, code); } };
+          })
+        });
+      });
+      b.appendChild(element("span", "k", c[1]));
+      b.appendChild(element("span", "v", value === "" ? dflt(field) : named(value)));
+      row.appendChild(b);
+    });
+    sec.appendChild(row);
+    list.appendChild(sec);
+  }
+
+  // Kept at once; put back, with a word, if the server refuses.
+  function chooseLang(field, code) {
+    var d = disc;
+    if (!d || !d.langs) return;
+    var before = d.langs;
+    var next = { menu: before.menu, audio: before.audio, subtitles: before.subtitles };
+    next[field] = code;
+    d.langs = next;
+    draw(d, true);
+    refocus("lang:" + field);
+    S.api.setLangs(d.id, next).then(null, function () {
+      if (disc !== d) return;
+      d.langs = before;
+      draw(d, true);
+      refocus("lang:" + field);
+      S.dialog.show({ title: S.t("dp.saveFailed"), text: "", buttons: [{ label: S.t("ok"), action: function () {} }], onBack: function () {} });
+    });
   }
 
   function drawTech(list, main) {
@@ -307,18 +366,19 @@
     list.appendChild(sec);
   }
 
+  // A CD's tracks, one under the other; OK plays the CD from that track.
   function drawTracks(list, tracks) {
     if (!tracks || !tracks.length) return;
     var sec = section(S.t("dp.tracks"));
-    var ol = element("ol", "dp-tracks");
+    var rows = element("div", "dp-tracks");
     tracks.forEach(function (t) {
-      var li = element("li");
-      li.appendChild(element("span", "n", String(t.n)));
-      li.appendChild(element("span", "t", t.title || ""));
-      li.appendChild(element("span", "d", t.length ? S.formatTime(t.length) : ""));
-      ol.appendChild(li);
+      var row = button("track", undefined, "tr:" + t.n, function () { play(disc, false, { track: t.n }); });
+      row.appendChild(element("span", "n", String(t.n)));
+      row.appendChild(element("span", "t", t.title || ""));
+      row.appendChild(element("span", "d", t.length ? S.formatTime(t.length) : ""));
+      rows.appendChild(row);
     });
-    sec.appendChild(ol);
+    sec.appendChild(rows);
     list.appendChild(sec);
   }
 
@@ -328,7 +388,7 @@
     var sec = section(S.t("dp.people"));
     var row = shelf(sec, "people");
     people.forEach(function (p, i) {
-      var b = button("person", undefined, "p:" + i);
+      var b = button("person", undefined, "p:" + i, function () { openPerson(p.id, "p:" + i); });
       var face = element("span", "face");
       face.appendChild(element("span", "", initials(p.name)));
       if (p.photo) {
@@ -398,7 +458,8 @@
     });
   }
 
-  function open(d) {
+  // again: the key of what had the focus, when coming back to the page.
+  function open(d, again) {
     stopPolling();
     opening++;
     disc = d;
@@ -406,7 +467,16 @@
     S.show("disc");
     S.$("dp-scroll").scrollTop = 0;
     draw(d, false);
+    if (again) refocus(again);
     fetchDetail(d.id, opening, true);
+  }
+
+  // A person's page, from the cast; Back from it comes back here, the focus on that person.
+  function openPerson(id, key) {
+    var here = disc;
+    stopPolling();
+    opening++;
+    S.person.open(id, function () { open(here, key); });
   }
 
   // After a change (Continue forgotten), or back from the player: the page asked again, the focus on Play.
@@ -428,7 +498,9 @@
     stopPolling();
     opening++;
     disc = null;
-    onBack();
+    var back = trail.pop();
+    if (back) back();
+    else onBack();
   }
 
   function firstInView(row) {
@@ -444,7 +516,16 @@
       onPlay = handlers.play;
       onBack = handlers.back;
     },
-    open: open,
+    // From the library: the way back is the library.
+    open: function (d) {
+      trail = [];
+      open(d);
+    },
+    // From another page (a person's): back returns there.
+    openFrom: function (d, back) {
+      trail.push(back);
+      open(d);
+    },
     // Back from the player: the page again, its resume and watched state read anew.
     reopen: function () {
       if (disc) open(disc);
