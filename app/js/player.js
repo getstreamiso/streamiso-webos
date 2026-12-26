@@ -402,7 +402,7 @@
       }
       people(g).forEach(function (p) {
         var controls = everyone || p.id === openerId || g.control.users.some(function (u) { return u.id === p.id; });
-        if (p.id === openerId) { list.appendChild(line("person", p.name + " · " + S.t("tg.host"))); return; }
+        if (p.id === openerId) { list.appendChild(line("member", p.name + " · " + S.t("tg.host"))); return; }
         if (g.can_control && !everyone) {
           list.appendChild(choice("user-" + p.id, p.name + " · " + S.t("tg.controls") + ": " + S.t(controls ? "tg.yes" : "tg.no"), function () {
             var ids = g.control.users.map(function (u) { return u.id; }).filter(function (id) { return id !== p.id; });
@@ -410,7 +410,7 @@
             changed(S.api.setControl(false, ids));
           }));
         } else {
-          list.appendChild(line("person", p.name + (controls && !everyone ? " · " + S.t("tg.controls") : "")));
+          list.appendChild(line("member", p.name + (controls && !everyone ? " · " + S.t("tg.controls") : "")));
         }
       });
       body.appendChild(list);
