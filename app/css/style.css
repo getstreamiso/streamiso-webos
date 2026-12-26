@@ -328,3 +328,15 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #react-legend .yellow:before { background: #fdd835; }
 #react-legend .blue:before { background: #1e88e5; }
 body.cd-mode #react-legend { display: none; }
+
+/* ---- the bar's Watching together panel ---- */
+#together { position: absolute; right: 70px; bottom: 260px; width: 900px; max-height: 720px; padding: 28px 32px; overflow: hidden; background: #181d23; border-radius: 16px; box-shadow: 0 10px 50px rgba(0, 0, 0, .6); font-size: 28px; }
+#together h3 { margin: 0 0 16px; font-size: 34px; }
+#together p { margin: 0 0 14px; line-height: 1.35; }
+#together .muted { color: #9aa3ad; }
+#together .btn { display: block; width: 100%; margin: 0 0 10px; padding: 14px 22px; color: inherit; font: inherit; text-align: left; background: #252c35; border: 0; border-radius: 10px; }
+#together .btn:focus { background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff; }
+#together .invite { display: flex; align-items: center; margin-bottom: 18px; }
+#together .invite canvas { flex: none; width: 220px; height: 220px; margin-right: 26px; border-radius: 8px; }
+#together .link { font-size: 24px; word-break: break-all; }
+#together .person { margin: 0 0 10px; padding: 10px 22px; }

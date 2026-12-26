@@ -190,6 +190,7 @@
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="back10" data-t-label="pl.back10"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="fwd10" data-t-label="pl.fwd10"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="next" id="btn-next" data-t-label="pl.next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="together" id="btn-together" data-t-label="pl.together"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></button>
             <span class="grow"></span>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" data-t-label="pl.return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><span data-t="pl.return"></span></button>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="menu" data-t-label="pl.discMenu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span data-t="pl.discMenu"></span></button>
@@ -197,6 +198,10 @@
       <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="subs" data-t-label="pl.subtitles"><svg viewBox="0 0 24 24"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4h-10v-2h10z"/></svg></button>
     </div>
     <div id="react-legend" aria-hidden="true"></div>
+  </div>
+  <div id="together" hidden>
+    <h3 data-t="pl.together"></h3>
+    <div id="together-body"></div>
   </div>
   <div id="pop" hidden><h3 id="pop-title"></h3><div id="pop-list"></div></div>
   <div id="hint" hidden data-t="pl.soundHint"></div>
@@ -229,6 +234,7 @@
 <script src="js/catalog.js"></script>
 <script src="js/discpage.js"></script>
 <script src="js/person.js"></script>
+<script src="js/vendor/qrcode.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>
 </body>
