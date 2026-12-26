@@ -22,7 +22,7 @@
     if (act) b.setAttribute("data-act", act);
     return b;
   }
-  function address(s) { return s.first.replace(/^http:\/\//, "") + (s.second ? "  ·  " + s.second.replace(/^http:\/\//, "") : ""); }
+  function address(s) { return s.address.replace(/^http:\/\//, ""); }
 
   // A known server's row: the server itself, then Edit and Remove.
   function knownRow(s) {
@@ -131,7 +131,7 @@
         else if (name === "search") search();
         else if (name === "add-found") {
           var f = found.filter(function (x) { return x.id === id; })[0];
-          if (f) S.app.connect(S.api.save({ id: f.id, name: f.name, first: f.first }, f.first));
+          if (f) S.app.connect(S.api.save({ id: f.id, name: f.name, address: f.address }));
         }
       });
     },

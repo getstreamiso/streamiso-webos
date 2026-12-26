@@ -60,19 +60,19 @@
       S.discovery.stop();
       S.api.use(server.id);
       if (server.token) { S.catalog.show(); return; }
-      S.api.probe(server).then(function (r) {
+      S.api.probe(server).then(function (data) {
         if (!S.api.current() || S.api.current().id !== server.id) return;
         // What the server says it is now: its name may have changed in its settings.
-        if (r.data.id && (r.data.id !== server.id || r.data.name !== server.name)) {
-          server = S.api.save({ id: r.data.id, previousId: server.id, name: r.data.name, first: server.first, second: server.second,
-            choice: server.choice, dropLogin: r.data.id !== server.id }, r.at);
+        if (data.id && (data.id !== server.id || data.name !== server.name)) {
+          server = S.api.save({ id: data.id, previousId: server.id, name: data.name, address: server.address,
+            dropLogin: data.id !== server.id });
         }
-        S.login.show(server, r.at, r.data);
+        S.login.show(server, server.address, data);
       }, function (err) {
         S.servers.show();
         S.dialog.show({
           title: S.t(err.kind === "network" ? "cat.unreachable" : "cat.serverError"),
-          text: err.kind === "network" ? S.t("srv.unreachableText", { server: err.at || server.first }) : S.errorText(err),
+          text: err.kind === "network" ? S.t("srv.unreachableText", { server: server.address }) : S.errorText(err),
           buttons: [
             { label: S.t("tryAgain"), action: function () { S.app.connect(server); } },
             { label: S.t("ok"), action: function () {} }
