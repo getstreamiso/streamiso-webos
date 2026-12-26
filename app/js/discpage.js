@@ -57,7 +57,7 @@
     try {
       var name = new Intl.DisplayNames([S.language()], { type: "language" }).of(code);
       if (name) return name.charAt(0).toUpperCase() + name.slice(1);
-    } catch (e) { /* Chromium M69 has no Intl.DisplayNames */ }
+    } catch (e) { /* older engines have no Intl.DisplayNames */ }
     return code;
   }
 
