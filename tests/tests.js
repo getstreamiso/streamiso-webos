@@ -1252,6 +1252,30 @@
       });
     },
 
+    // A collection (TMDB's or one named in the editor, as the server says) shows as one card, its films in the
+    // order they came out, which opens them after it as a season's card does.
+    function collections() {
+      var CRANE = "d00000000003", MAP = "d00000000005", key = "collection:tmdb:9";
+      var card = function () { return doc().querySelector('[data-group="' + key + '"]'); };
+      var inGroup = function () { return Array.prototype.map.call(doc().querySelectorAll(".in-group[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/collection", { ids: [CRANE, MAP], collection: { key: "tmdb:9", name: "Paper Worlds" } });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("one card for the collection", !!card() && !discCard(CRANE) && !discCard(MAP));
+        check("it names the collection and its years", /Paper Worlds/.test(card().textContent) && /2007\u20132011 \u00b7 Collection/.test(card().textContent),
+          card() && card().textContent);
+        S().focus.focus(card());
+        return press("enter");
+      }).then(function () {
+        return until(function () { return inGroup().length === 2; }, "the collection's films");
+      }).then(function () {
+        check("its films open after it, oldest first", JSON.stringify(inGroup()) === JSON.stringify([MAP, CRANE]), inGroup());
+        return post("/_mock/reset");
+      });
+    },
+
     // A CD has no picture: its splash connects the sound, not the video.
     function cdConnectingSound() {
       var steps = function () { return [].map.call($("splash-steps").children, function (li) { return li.className; }).join(","); };

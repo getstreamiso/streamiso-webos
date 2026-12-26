@@ -150,6 +150,7 @@ def reset():
     DISCS[:] = [d for d in DISCS if d["id"] in KEPT]  # /_mock/add-season-disc's disc goes
     for d in DISCS:
         d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
+        d.pop("collection", None)
     state.clear()
     langs.clear()
     state.update({"user_lang": "", "disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
@@ -641,6 +642,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not find("d00000000017"):
                     DISCS.append(dvd(17, "Tales from the Fifth Floor", 2018, ["Comedy"], "The lift inspector arrives.", season=1, disc=3,
                                      libraries=["Everything", "Series"]))
+                self.send_json(200, {"ok": True})
+            elif path == "/_mock/collection":
+                for d in DISCS:
+                    if d["id"] in body.get("ids", []):
+                        d["collection"] = body.get("collection")
                 self.send_json(200, {"ok": True})
             elif path == "/_mock/set":
                 state.update(body)
