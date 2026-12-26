@@ -84,6 +84,31 @@
     return ((given(da) ? da : 9999) - (given(db) ? db : 9999)) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
   }
 
+  // The next disc of each series (or film on several discs) begun: the first one not watched after the last one
+  // watched, going on to the next season once one is all watched. None while one of its discs is in progress.
+  function nextUp(discs) {
+    var series = {};
+    discs.forEach(function (d) {
+      var s = seasonOf(d);
+      if (!s) return;
+      var id = s.season === null ? s.key : s.key.slice(0, s.key.lastIndexOf("|"));
+      (series[id] = series[id] || []).push({ season: given(s.season) ? s.season : 0, disc: given(s.disc) ? s.disc : 0, d: d });
+    });
+    var out = [];
+    Object.keys(series).forEach(function (id) {
+      var list = series[id];
+      if (list.some(function (x) { return x.d.resume; })) return;
+      list.sort(function (a, b) { return a.season - b.season || a.disc - b.disc || (a.d.title < b.d.title ? -1 : a.d.title > b.d.title ? 1 : 0); });
+      var last = -1;
+      list.forEach(function (x, i) { if (x.d.watched) last = i; });
+      if (last < 0) return;
+      for (var i = last + 1; i < list.length; i++) {
+        if (!list[i].d.watched) { out.push(list[i].d); return; }
+      }
+    });
+    return out;
+  }
+
   // Replaces the discs of a season that has more than one by a single group, at the place of its first disc.
   function collapse(items) {
     var groups = {};
@@ -348,6 +373,9 @@
     var onlyCd = progress.every(function (d) { return d.kind === "cd"; });
     var anyCd = progress.some(function (d) { return d.kind === "cd"; });
     addSection(list, S.t(onlyCd ? "cat.continueListening" : anyCd ? "cat.continue" : "cat.continueWatching"), progress, data.playing);
+    // then the next disc of each series begun, also left in its season's card
+    var next = nextUp(discs);
+    addSection(list, S.t("cat.nextUp"), discs.filter(function (d) { return next.indexOf(d) !== -1; }), data.playing);
     var hidden = 0;
     [[S.t("cat.dvds"), function (d) { return d.kind !== "cd"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
       var items = collapse(rest.filter(s[1]));

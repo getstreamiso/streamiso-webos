@@ -531,6 +531,8 @@
         check("Play all, then the episodes", JSON.stringify(names) === '["Play all","E1 · Pilot","E2 · Stuck","E3 · Going Up"]', names);
         check("no chapters for a series", !/Chapters/.test($("dp-sections").textContent));
         check("the season and disc are in the facts", /Season 1/.test($("dp-facts").textContent) && /Disc 1/.test($("dp-facts").textContent), $("dp-facts").textContent);
+        var credit = doc().querySelector("#dp-sections .dp-credit");
+        check("TheTVDB is credited, with its logo", !!credit && /TheTVDB/.test(credit.textContent) && !!credit.querySelector("img"), credit && credit.textContent);
         S().focus.focus(key("ep:2:2"));
         return press("enter");
       }).then(function () {

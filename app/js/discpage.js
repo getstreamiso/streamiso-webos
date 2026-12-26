@@ -418,6 +418,19 @@
     if (d.kind === "cd") drawTracks(list, d.tracks);
     else if (d.dvd) drawDVD(list, d.dvd);
     drawPeople(list, d.people);
+    drawCredits(list, d.credits);
+  }
+
+  // The data sources whose terms ask to be named where their data shows: TheTVDB, with its logo.
+  function drawCredits(list, credits) {
+    if (!credits || credits.indexOf("tvdb") === -1) return;
+    var p = element("p", "muted dp-credit");
+    var logo = document.createElement("img");
+    logo.src = S.api.mediaUrl("/static/credits/tvdb.png");
+    logo.alt = "TheTVDB";
+    p.appendChild(logo);
+    p.appendChild(element("span", "", S.t("dp.creditTvdb")));
+    list.appendChild(p);
   }
 
   // ------------------------------------------------------------------ drawing and loading

@@ -443,6 +443,16 @@
         return;
       }
       current.vlcUp = true;
+      // the next disc, opened by itself when this one ended (the settings' autoplay_next): its title on the bar
+      if (st.disc && current.discId && st.disc !== current.discId) {
+        current.discId = st.disc;
+        S.api.player().then(function (info) {
+          if (current !== session) return;
+          current.info = info;
+          S$("bar-title").textContent = info.title || "";
+        }, function () { /* the old title stays */ });
+      }
+      if (st.disc) current.discId = st.disc;
       var wasMenu = current.status && inMenu();
       current.status = st;
       if (wasMenu && !inMenu()) current.lastNav = 0;
