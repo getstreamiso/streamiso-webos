@@ -337,6 +337,7 @@ body.cd-mode #react-legend { display: none; }
 #together .btn { display: block; width: 100%; margin: 0 0 10px; padding: 14px 22px; color: inherit; font: inherit; text-align: left; background: #252c35; border: 0; border-radius: 10px; }
 #together .btn:focus { background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff; }
 #together .invite { display: flex; align-items: center; margin-bottom: 18px; }
+#together .invite.remote { margin: 22px 0 0; }
 #together .invite canvas { flex: none; width: 220px; height: 220px; margin-right: 26px; border-radius: 8px; }
 #together .link { font-size: 24px; word-break: break-all; }
 #together .member { margin: 0 0 10px; padding: 10px 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

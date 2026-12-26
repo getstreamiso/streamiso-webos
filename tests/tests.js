@@ -1561,6 +1561,9 @@
       }).then(function () {
         check("off at first, with the button to turn it on focused", active() === doc().querySelector('#together [data-key="on"]'),
           active() && active().textContent);
+        var remote = doc().querySelector("#together .remote .link");
+        check("the phone remote's QR code and link", !!doc().querySelector("#together .remote canvas") && !!remote &&
+          /\/player\?session=2&remote=1$/.test(remote.textContent), remote && remote.textContent);
         return press("enter");
       }).then(function () {
         return until(function () { return doc().querySelector('#together [data-key="off"]'); }, "the panel, on");
