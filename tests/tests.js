@@ -229,6 +229,43 @@
       });
     },
 
+    // A season's watched discs are hidden with the others: its card holds only the rest, and opens on them.
+    function seasonHidesWatched() {
+      var SEASON_D1 = "d00000000014", SEASON_D2 = "d00000000013", SEASON_D3 = "d00000000017";
+      var opened = function () {
+        var after = [], next = doc().querySelector("[data-group]").nextElementSibling;
+        while (next && /\bin-group\b/.test(next.className)) { after.push(next.getAttribute("data-id")); next = next.nextElementSibling; }
+        return after;
+      };
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/add-season-disc");
+      }).then(function () {
+        return post("/api/disc/" + SEASON_D1 + "/watched", { watched: true });
+      }).then(function () { return loadApp(undefined, false); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        var g = doc().querySelector("[data-group]");
+        check("the season card leaves out its watched disc", !!g && g.querySelector(".tag").textContent === "2 discs", g && g.querySelector(".tag").textContent);
+        S().focus.focus(g);
+        return press("enter");
+      }).then(function () {
+        check("the open season lists only the discs not watched", JSON.stringify(opened()) === JSON.stringify([SEASON_D2, SEASON_D3]), opened());
+        return post("/api/disc/" + SEASON_D3 + "/watched", { watched: true });
+      }).then(function () { return loadApp(undefined, false); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library again");
+      }).then(function () {
+        var grids = doc().querySelectorAll("#catalog-list .grid");
+        var below = Array.prototype.slice.call(grids, 1).some(function (gr) { return !!gr.querySelector('[data-id="' + SEASON_D2 + '"]'); });
+        check("one disc left in progress: no season card, the disc only in Continue", !doc().querySelector("[data-group]") && !below);
+        return loadApp();
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library with all");
+      }).then(function () {
+        var g = doc().querySelector("[data-group]");
+        check("shown again with the eye button", !!g && g.querySelector(".tag").textContent === "3 discs", g && g.querySelector(".tag").textContent);
+      });
+    },
+
     function seasons() {
       var SEASON_D1 = "d00000000014", SEASON_D2 = "d00000000013", OTHER_SEASON = "d00000000015";
       var seasonOf = function (d) { return S().catalog.seasonOf(d); };
