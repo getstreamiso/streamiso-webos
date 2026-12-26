@@ -292,11 +292,11 @@
     return names;
   }
 
-  // Watching now: the sessions playing a disc this account sees. A press joins one, to watch it together.
+  // Watching now: the sessions with watching together on, playing a disc this account sees. A press joins one.
   function addWatching(list) {
     var items = [];
     watching.forEach(function (s) {
-      var disc = s.disc && S.catalog.disc(s.disc.id);
+      var disc = s.together && s.disc && S.catalog.disc(s.disc.id);
       if (disc) items.push({ session: s, disc: disc });
     });
     if (!items.length) return;

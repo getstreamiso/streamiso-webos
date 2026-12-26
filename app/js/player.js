@@ -81,7 +81,7 @@
   // ------------------------------------------------------------- the bar (DVD)
   function bumpBar() {
     clearTimeout(session.barTimer);
-    if (session.kind === "cd") return;
+    if (session.kind === "cd" || session.panel) return;
     session.barTimer = setTimeout(closeBar, config.barHideMs);
   }
   function openBar() {
@@ -96,6 +96,7 @@
     clearTimeout(session.barTimer);
     commitScrub();
     closePop();
+    if (session.panel) { session.panel = false; S$("together").hidden = true; }
     session.barOpen = false;
     S$("bar").hidden = true;
     S.focus.setScope(S$("sink"));
@@ -196,6 +197,7 @@
     audio: function (button) { openPop(button, S.t("pl.audio"), session.status && session.status.audio, "audio"); },
     subs: function (button) { openPop(button, S.t("pl.subtitles"), session.status && session.status.subtitles, "subtitle"); },
     menu: function () { fire("menu"); closeBar(); },
+    together: function (button) { openTogether(button); },
     // the menu of the part that is playing, as the Menu key of a DVD remote: often the one it was started from
     back: function () { closeBar(); sendReturn(); },
     leave: function () { leave(); }
@@ -226,8 +228,11 @@
       current.groupBusy = false;
       if (current !== session) return;
       var first = current.groupLast === null;
-      if (!current.group) renderLegend(g.reactions || []);
+      var was = current.group;
       current.group = g;
+      // the color keys only send reactions while watching together is on
+      if (!was || was.together !== g.together) renderLegend(g.together ? g.reactions || [] : []);
+      if (current.panel) renderTogether();
       current.groupLast = g.last;  // a group that starts over (another disc) keeps its ids going
       if (!first) (g.messages || []).forEach(showMessage);
     }, function () { current.groupBusy = false; });
@@ -282,12 +287,140 @@
   }
 
   function react(color) {
-    var list = session.group && session.group.reactions;
+    if (!session.group || !session.group.together) return;
+    var list = session.group.reactions;
     var emoji = list && list[COLORS[color]];
     if (!emoji) return;
     S.api.react(emoji).then(pollGroup, function (err) {
       osd(err.kind === "network" ? S.t("pl.noAnswer") : S.errorText(err));
     });
+  }
+
+  // The bar's Watching together panel: turning it on or off (whoever opened the disc), the invitation's QR code, who
+  // watches and who controls the session. It is drawn again as the group changes, the focus kept on the same choice.
+  function openTogether(button) {
+    if (!session.group) { osd(S.t("pl.noAnswer")); return; }
+    closePop();
+    session.panel = true;
+    session.panelButton = button;
+    clearTimeout(session.barTimer);
+    S$("together").hidden = false;
+    renderTogether();
+  }
+
+  function closeTogether() {
+    if (!session.panel) return;
+    session.panel = false;
+    S$("together").hidden = true;
+    S.focus.setScope(S$("bar"), session.panelButton);
+    bumpBar();
+  }
+
+  function choice(key, text, action) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.tabIndex = -1;
+    b.setAttribute("data-focusable", "");
+    b.setAttribute("data-key", key);
+    b.textContent = text;
+    b.addEventListener("click", action);
+    return b;
+  }
+
+  function line(className, text) {
+    var p = document.createElement("p");
+    p.className = className;
+    p.textContent = text;
+    return p;
+  }
+
+  // The QR code of the invitation, drawn on a canvas: dark squares on white, with the quiet zone around.
+  function qrCanvas(text) {
+    var canvas = document.createElement("canvas");
+    try {
+      var qr = window.qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      var n = qr.getModuleCount(), cell = Math.max(4, Math.floor(300 / (n + 8))), size = cell * (n + 8);
+      canvas.width = canvas.height = size;
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = "#000";
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
+      }
+    } catch (e) { canvas.hidden = true; }
+    return canvas;
+  }
+
+  function people(g) {
+    var out = [];
+    function add(u) { if (!out.some(function (p) { return p.id === u.id; })) out.push(u); }
+    if (g.opened_by) add(g.opened_by.user);
+    (g.viewers || []).forEach(function (v) { add(v.user); });
+    (g.control.users || []).forEach(add);
+    return out;
+  }
+
+  function changed(promise, text) {
+    promise.then(function () {
+      if (text) osd(text);
+      pollGroup();
+    }, function (err) { osd(err.kind === "network" ? S.t("pl.noAnswer") : S.errorText(err)); });
+  }
+
+  function renderTogether() {
+    var g = session.group, body = S$("together-body");
+    var active = document.activeElement, keep = active && body.contains(active) ? active.getAttribute("data-key") : null;
+    body.innerHTML = "";
+    if (!g.together) {
+      body.appendChild(line("intro", S.t("tg.offIntro")));
+      if (g.can_switch) {
+        body.appendChild(choice("on", S.t("tg.turnOn"), function () { changed(S.api.setTogether(true), S.t("tg.turnedOn")); }));
+      } else {
+        body.appendChild(line("muted", S.t("tg.offNotYours")));
+      }
+    } else {
+      var invite = document.createElement("div");
+      invite.className = "invite";
+      invite.appendChild(qrCanvas(S.api.inviteUrl()));
+      var words = document.createElement("div");
+      words.appendChild(line("", S.t("tg.scan")));
+      words.appendChild(line("muted link", S.api.inviteUrl()));
+      invite.appendChild(words);
+      body.appendChild(invite);
+      var openerId = g.opened_by ? g.opened_by.user.id : 0;
+      var everyone = g.control.everyone;
+      var list = document.createElement("div");
+      list.className = "people";
+      if (g.can_control) {
+        list.appendChild(choice("everyone", S.t("tg.everyone") + ": " + S.t(everyone ? "tg.yes" : "tg.no"), function () {
+          changed(S.api.setControl(!everyone, g.control.users.map(function (u) { return u.id; })));
+        }));
+      }
+      people(g).forEach(function (p) {
+        var controls = everyone || p.id === openerId || g.control.users.some(function (u) { return u.id === p.id; });
+        if (p.id === openerId) { list.appendChild(line("person", p.name + " · " + S.t("tg.host"))); return; }
+        if (g.can_control && !everyone) {
+          list.appendChild(choice("user-" + p.id, p.name + " · " + S.t("tg.controls") + ": " + S.t(controls ? "tg.yes" : "tg.no"), function () {
+            var ids = g.control.users.map(function (u) { return u.id; }).filter(function (id) { return id !== p.id; });
+            if (!controls) ids.push(p.id);
+            changed(S.api.setControl(false, ids));
+          }));
+        } else {
+          list.appendChild(line("person", p.name + (controls && !everyone ? " · " + S.t("tg.controls") : "")));
+        }
+      });
+      body.appendChild(list);
+      if (g.can_switch) {
+        body.appendChild(choice("off", S.t("tg.turnOff"), function () { changed(S.api.setTogether(false), S.t("tg.turnedOff")); }));
+      }
+    }
+    var again = keep && body.querySelector('[data-key="' + keep + '"]');
+    S.focus.setScope(S$("together"), again || body.querySelector("[data-focusable]") || null);
+    if (!body.querySelector("[data-focusable]")) S.focus.setScope(S$("together"));
   }
 
   // ------------------------------------------------------------------ rendering
@@ -685,6 +818,7 @@
     S$("stage").innerHTML = "";
     S$("bar").hidden = true;
     S$("pop").hidden = true;
+    S$("together").hidden = true;
     S$("cd").hidden = true;
     S$("hint").hidden = true;
     S$("osd").hidden = true;
@@ -739,7 +873,7 @@
       disc: disc, resume: resume && !start, start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
       status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
       streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
-      audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false
+      audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, panel: false
     };
     document.body.classList.toggle("cd-mode", session.kind === "cd");
     fillSplash(disc);
@@ -792,7 +926,7 @@
       return;
     }
     bumpBar();
-    if (name === "back") { if (session.pop) closePop(); else closeBar(); }
+    if (name === "back") { if (session.panel) closeTogether(); else if (session.pop) closePop(); else closeBar(); }
     else if (name === "info") closeBar();
     else if (name === "enter") S.focus.activate();
     else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);

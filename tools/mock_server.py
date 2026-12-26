@@ -117,7 +117,8 @@ def session_view():
     disc = state["disc"]
     bia = {"user": BIA}
     return {"id": "2", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
-            "opened_by": bia if state["others"] else None, "viewers": [bia] if state["others"] else []}
+            "opened_by": bia if state["others"] else None, "viewers": [bia] if state["others"] else [],
+            "together": bool(disc and state["together"])}
 
 
 def reset():
@@ -135,7 +136,7 @@ def reset():
                   # every session of the player plays a disc: playing answers 409 no_free_session
                   "busy": False,
                   # watching together: someone else (Bia) opened the disc, and whether the TV may control it
-                  "others": False, "no_control": False})
+                  "others": False, "no_control": False, "together": False, "everyone": True, "control_users": []})
     del chat[:]
     # The apps' logins. "tok-test" is the one the tests start with.
     tokens.clear()
@@ -433,8 +434,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"sessions": [session_view()] if state["disc"] else []})
             elif path == "/api/sessions/2/group":
                 after = int((re.search(r"[?&]after=(\d+)", self.path) or [None, "0"])[1])
-                group = dict(session_view(), control={"everyone": not state["no_control"], "users": []},
-                             can_control=not state["no_control"], messages=[m for m in chat if m["id"] > after],
+                group = dict(session_view(), control={"everyone": state["everyone"] and not state["no_control"],
+                                                      "users": [BIA for uid in state["control_users"] if uid == BIA["id"]]},
+                             can_control=not state["no_control"], can_switch=not state["others"],
+                             messages=[m for m in chat if m["id"] > after],
                              last=chat[-1]["id"] if chat else 0, reactions=REACTIONS)
                 self.send_json(200, group)
             elif path == "/api/sessions/2/status":
@@ -538,12 +541,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not state["disc"]:
                     self.send_json(409, {"error": "nothing is playing", "code": "nothing_playing"})
                     return
+                if not state["together"]:
+                    self.send_json(409, {"error": "Watching together is off", "code": "together_off"})
+                    return
                 message = say({"id": 1, "name": "Ana"}, body.get("text"), body.get("reaction"))
                 log.append({"action": "chat", "value": body.get("reaction") or body.get("text")})
                 self.send_json(200, message)
             elif path == "/_mock/watching":
                 # Bia opened a disc and watches it: playing, past its menu
-                state.update({"disc": find(body.get("id")), "others": True, "resume": False, "opened_at": time.time() - 10,
+                state.update({"disc": find(body.get("id")), "others": True, "together": True, "resume": False, "opened_at": time.time() - 10,
                               "started": True, "paused": False, "time": 600.0, "in_menu": False, "tick": time.time()})
                 self.send_json(200, {"ok": True})
             elif path == "/_mock/say":
@@ -583,7 +589,15 @@ def do_PUT(self):
         if self.refuse_login(path):
             return
         match = re.match(r"^/api/disc/([^/]+)/langs$", path)
-        if match and find(match.group(1)):
+        if path == "/api/sessions/2/together":
+            state.update({"together": bool(body.get("on")), "everyone": True, "control_users": []})
+            log.append({"action": "together", "value": bool(body.get("on"))})
+            self.send_json(200, {"ok": True})
+        elif path == "/api/sessions/2/control":
+            state.update({"everyone": bool(body.get("everyone")), "control_users": list(body.get("users") or [])})
+            log.append({"action": "control", "value": {"everyone": state["everyone"], "users": state["control_users"]}})
+            self.send_json(200, {"ok": True})
+        elif match and find(match.group(1)):
             langs[match.group(1)] = {k: str(body.get(k, "")) for k in ("menu", "audio", "subtitles")}
             log.append({"action": "langs", "value": dict(langs[match.group(1)], id=match.group(1))})
             self.send_json(200, {"ok": True})

@@ -93,11 +93,16 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 - A menu is recognized by title 0, no duration, or a duration under 5 minutes. Real menus report a duration, so that alone
   is not enough. For 5 seconds after using the disc (any arrow or OK), Up, Down and OK stay with it even in what looks like a film.
 - The back arrow in the bar, or Stop, leaves a DVD.
-- **Watching together.** The library starts with **Watching now**: the discs playing in the server's sessions
-  (`GET /api/sessions`), with who watches them. OK on one joins its session: the TV shows it as it plays, without
+- **Watching together.** It is off when a disc opens. The bar's people button opens its panel: whoever opened the
+  disc turns it on there (`PUT /api/sessions/<n>/together`); then it shows the invitation's QR code and link (the
+  session's player page, for a phone or a computer), who watches, and who controls the session (everyone, or the
+  people chosen one by one, `PUT /control`), and turns it off again. The QR code is drawn with
+  [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT, `app/js/vendor/qrcode.js`). The library
+  starts with **Watching now**: the sessions with watching together on (`GET /api/sessions`), with who watches them.
+  OK on one joins its session: the TV shows it as it plays, without
   opening or starting the disc, and Stop or the bar's back arrow return to the library and leave it playing for the
   others. In any session, the chat and the reactions of the people watching (`GET /api/sessions/<n>/group`, every 2
-  seconds) show over the picture, and the color keys send a reaction: red ❤️, green 😂, yellow 👏, blue 🔥 (the bar
+  seconds) show over the picture, and while it is on the color keys send a reaction: red ❤️, green 😂, yellow 👏, blue 🔥 (the bar
   shows them). A command the TV may not give (its opener kept the control) shows the server's reason.
 - **Progress line:** press Up from the buttons to reach it, then Left and Right to move. The jump happens when you stop
   pressing, or right away with OK. Holding the key moves faster.

@@ -264,6 +264,13 @@
     sessions: function () { return request(base, "/api/sessions").then(function (data) { return data.sessions || []; }); },
     join: function (id) { session = "/api/sessions/" + encodeURIComponent(id); },
     group: function (after) { return request(base, session + "/group" + (after ? "?after=" + encodeURIComponent(after) : "")); },
-    react: function (emoji) { return request(base, session + "/chat", { reaction: emoji }); }
+    react: function (emoji) { return request(base, session + "/chat", { reaction: emoji }); },
+    // Watching together on or off (whoever opened the disc), and who may control the session: { everyone, users: [ids] }.
+    setTogether: function (on) { return request(base, session + "/together", { on: !!on }, TIMEOUT_MS, undefined, "PUT"); },
+    setControl: function (everyone, users) {
+      return request(base, session + "/control", { everyone: !!everyone, users: users || [] }, TIMEOUT_MS, undefined, "PUT");
+    },
+    // The session's player page, which invites to it: opened on a phone or a computer, it joins the session.
+    inviteUrl: function () { return base + "/player?session=" + session.split("/").pop(); }
   };
 })(window.Streamiso);

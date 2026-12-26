@@ -1511,6 +1511,41 @@
       });
     },
 
+    // The bar's Watching together: off until the TV that opened the disc turns it on; then the invitation's QR code,
+    // who controls it, and turning it off again.
+    function togetherPanel() {
+      return toCatalog().then(function () { return openDisc(DVD_PLAIN); }).then(function () {
+        return clearLog();
+      }).then(function () { return press("info"); }).then(function () {
+        S().focus.focus($("btn-together"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("together") && doc().querySelector('#together [data-key="on"]'); }, "the panel, off");
+      }).then(function () {
+        check("off at first, with the button to turn it on focused", active() === doc().querySelector('#together [data-key="on"]'),
+          active() && active().textContent);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return doc().querySelector('#together [data-key="off"]'); }, "the panel, on");
+      }).then(actions).then(function (log) {
+        check("turning it on asks the server", hasAction(log, "together", true), log);
+        var canvas = doc().querySelector("#together canvas");
+        check("the invitation's QR code and link", !!canvas && canvas.width > 100 && /\/player\?session=2$/.test(doc().querySelector("#together .link").textContent),
+          doc().querySelector("#together .link") && doc().querySelector("#together .link").textContent);
+        S().focus.focus(doc().querySelector('#together [data-key="everyone"]'));
+        return press("enter");
+      }).then(function () { return sleep(400); }).then(actions).then(function (log) {
+        check("keeping the control to the TV", hasAction(log, "control", { everyone: false, users: [] }), log);
+        return until(function () { return /: no$/.test(doc().querySelector('#together [data-key="everyone"]').textContent); }, "the choice shown");
+      }).then(function () {
+        check("the panel stays open, as the bar", shown("together") && shown("bar"));
+        return press("back");
+      }).then(function () {
+        check("Back closes the panel, back on its button", !shown("together") && active() === $("btn-together"), active() && active().id);
+        return press("back");
+      }).then(function () { return press("stop"); }).then(function () { return backOnPage(); });
+    },
+
     // Both languages have the same words, and the TV's language picks one.
     function translation() {
       var strings = S().strings, missing = [];
