@@ -110,7 +110,7 @@ at the top of the library, goes back to the servers: to open another one, add on
 in there.
 
 The library works as StreamISO's web page does: a tab for your favorites and one for each library your account sees,
-and OK on a disc opens its page, with its backdrop, details, **Play** (or **Continue** and **Start over**), **Watched**
+and OK on a disc opens its page, with its backdrop, details (with the IMDb, Rotten Tomatoes and Metacritic ratings when the server has an OMDb key), **Play** (or **Continue** and **Start over**), **Watched**
 and **Favorite**, and below them the episodes, chapters (with their stills), extras, tracks, the menu, audio and
 subtitle languages, cast and technical details. OK on a chapter, an episode, an extra or a CD's track plays from there,
 and on a person opens their page with the discs they are in. Back returns to the library, and leaving a disc returns to
