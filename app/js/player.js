@@ -850,7 +850,8 @@
       S$("bar").addEventListener("focusin", renderCaption);
     },
     isOpen: function () { return !!session; },
-    // start: { title, chapter } opens a DVD at one of its titles or chapters instead; { track } a CD at a track.
+    // start: { title, chapter } opens a DVD at one of its titles or chapters instead; { track } a CD at a track;
+    // { together: true } with watching together on.
     open: function (disc, resume, start) { begin(disc, resume, start, null); },
     // Joins a session someone else opened (Watching now): it plays on as it is, and leaving does not stop it.
     join: function (disc, id) { begin(disc, false, null, id); },
@@ -870,7 +871,7 @@
   function begin(disc, resume, start, joinId) {
     S.show("player");
     session = {
-      disc: disc, resume: resume && !start, start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
+      disc: disc, resume: resume && !S.jumps(start), start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
       status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
       streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
       audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, panel: false

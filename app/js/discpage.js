@@ -133,6 +133,12 @@
         S.api.clearResume(d.id).then(reload, reload);
       }));
     }
+    if (!cd) {  // the disc opens with watching together on, for others to join
+      var together = button("btn", "", "together", function () { play(d, !!d.resume, { together: true }); });
+      together.appendChild(svg("M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"));
+      together.appendChild(element("span", "", S.t("dp.together")));
+      row.appendChild(together);
+    }
     var seen = button("btn toggle" + (d.watched ? " on" : ""), "\u2713 " + S.t(cd ? "cat.listened" : "cat.watched"), "watched", function () {
       toggle("watched", S.api.setWatched);
     });
