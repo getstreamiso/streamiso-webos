@@ -273,6 +273,8 @@
       return request(base, session + "/control", { everyone: !!everyone, users: users || [] }, TIMEOUT_MS, undefined, "PUT");
     },
     // The session's player page, which invites to it: opened on a phone or a computer, it joins the session.
-    inviteUrl: function () { return base + "/player?session=" + session.split("/").pop(); }
+    inviteUrl: function () { return base + "/player?session=" + session.split("/").pop(); },
+    // The web page's phone remote for the session: it drives the TV without watching.
+    remoteUrl: function () { return base + "/player?session=" + session.split("/").pop() + "&remote=1"; }
   };
 })(window.Streamiso);

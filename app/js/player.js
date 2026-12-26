@@ -382,6 +382,16 @@
       } else {
         body.appendChild(line("muted", S.t("tg.offNotYours")));
       }
+      if (g.can_control) {  // the phone as the TV's remote control, watching together or not
+        var remote = document.createElement("div");
+        remote.className = "invite remote";
+        remote.appendChild(qrCanvas(S.api.remoteUrl()));
+        var said = document.createElement("div");
+        said.appendChild(line("", S.t("tg.remoteScan")));
+        said.appendChild(line("muted link", S.api.remoteUrl()));
+        remote.appendChild(said);
+        body.appendChild(remote);
+      }
     } else {
       var invite = document.createElement("div");
       invite.className = "invite";
