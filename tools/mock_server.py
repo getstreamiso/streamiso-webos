@@ -36,7 +36,8 @@ def dvd(number, title, year, genres, synopsis, **extra):
     disc = {"id": "d%011d" % number, "kind": "dvd", "title": title, "year": year, "genres": genres,
             "synopsis": synopsis, "watched": False, "favorite": False, "resume": None, "cover_v": 1,
             "season": None, "disc": None, "tmdb_series": None, "libraries": ["Everything", "Films"],
-            "backdrop": None, "logo": None, "runtime": None, "age_rating": None, "rating": None, "tagline": ""}
+            "backdrop": None, "logo": None, "runtime": None, "age_rating": None, "rating": None, "ratings": None,
+            "imdb_id": None, "tagline": ""}
     disc.update(extra)
     return disc
 
@@ -55,6 +56,7 @@ TONES = [("Morning on the Quay", 214), ("Paper Lanterns", 187), ("Slow Tide", 24
 DISCS = [
     dvd(1, "The Lighthouse Keeper's Almanac", 1998, ["Drama"], "A keeper counts the years by storms, until a visitor brings a different calendar.",
         resume={"time": 2535, "pct": 41}, runtime=105, age_rating="12", rating=7.4, tagline="Every storm has a date.",
+        ratings={"imdb": "7.9", "imdb_votes": "12,345", "rotten_tomatoes": "91%", "metacritic": ""}, imdb_id="tt0000001",
         backdrop="/api/cover/d00000000001?v=1", favorite=True),
     dvd(2, "Moonlit Marmalade", 2003, ["Comedy", "Family"], "Two rival jam makers discover the same secret recipe.", watched=True),
     dvd(3, "Orbit of the Paper Crane", 2011, ["Science Fiction"], "A folded bird drifts past a silent station, and its crew decides to follow."),

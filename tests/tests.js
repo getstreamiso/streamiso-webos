@@ -398,6 +398,8 @@
         check("the page names the disc", $("dp-title").textContent === "The Lighthouse Keeper's Almanac");
         var facts = $("dp-facts").textContent;
         check("its facts", /1998/.test(facts) && /1 h 45 min/.test(facts) && doc().querySelector("#dp-facts .dp-age").textContent === "12" && /7\.4/.test(facts) && /DVD/.test(facts), facts);
+        check("the ratings OMDb gives", doc().querySelector("#dp-facts .dp-imdb").textContent === "IMDb 7.9" && /91%/.test(facts) &&
+          !/Metacritic/.test(facts), facts);
         check("its tagline and synopsis", /Every storm/.test($("dp-tagline").textContent) && /keeper counts/.test($("dp-synopsis").textContent));
         check("its backdrop", /\/api\/cover\/d00000000001/.test($("dp-art").style.backgroundImage) && $("dp-art").className === "");
         check("a favorite says so", key("favorite").getAttribute("aria-pressed") === "true");

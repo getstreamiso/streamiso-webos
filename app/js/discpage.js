@@ -1,5 +1,5 @@
 // A disc's page, as on the web page: its backdrop across the top (or its cover, blurred), the cover, the logo
-// (or the title), the year, runtime, age rating and rating, the buttons (play or continue, start over, remove
+// (or the title), the year, runtime, age rating and ratings (TMDB's, and IMDb's, Rotten Tomatoes' and Metacritic's), the buttons (play or continue, start over, remove
 // from Continue, watched, favorite), the tagline, synopsis and genres, and below them a CD's tracks or a DVD's
 // episodes, chapters, extras and easter eggs (OK plays one), the cast and crew along a row (OK opens a person's
 // page), and the disc's technical details. OK on a disc in the library opens it; Back returns to where it was
@@ -104,6 +104,11 @@
     parts.forEach(function (p) { facts.appendChild(element("span", "", p)); });
     if (d.age_rating) facts.appendChild(element("span", "dp-age", d.age_rating));
     if (typeof d.rating === "number" && d.rating > 0) facts.appendChild(element("span", "dp-rating", "\u2605 " + d.rating.toFixed(1)));
+    // With an OMDb key on the server: IMDb's, Rotten Tomatoes' and Metacritic's.
+    var r = d.ratings || {};
+    if (r.imdb) facts.appendChild(element("span", "dp-imdb", "IMDb " + r.imdb));
+    if (r.rotten_tomatoes) facts.appendChild(element("span", "dp-score", "Rotten Tomatoes " + r.rotten_tomatoes));
+    if (r.metacritic) facts.appendChild(element("span", "dp-score", "Metacritic " + r.metacritic));
     facts.appendChild(element("span", "dp-kind", cd ? "CD" : d.format === "bluray" ? "Blu-ray" : "DVD"));
     if (d.watched) facts.appendChild(element("span", "dp-seen", "\u2713 " + S.t(cd ? "cat.listened" : "cat.watched")));
 
