@@ -114,23 +114,45 @@
     return out;
   }
 
-  // Replaces the discs of a season that has more than one by a single group, at the place of its first disc.
+  // A collection's films in the order they came out: by year, then as a season's discs.
+  function byYear(a, b) {
+    return ((given(a.year) ? a.year : 99999) - (given(b.year) ? b.year : 99999)) || byDiscNumber(a, b);
+  }
+
+  // The card a disc shares with others: its collection's ("Harry Potter", as the server says), else its season's
+  // (or its film's on several discs).
+  var COLLECTION = "collection:";
+  function groupOf(d) {
+    if (d.collection) return { key: COLLECTION + d.collection.key, name: d.collection.name, season: null, collection: true };
+    return seasonOf(d);
+  }
+
+  // The years of a collection's films: "2001–2011", one year, or "".
+  function yearSpan(discs) {
+    var years = discs.map(function (d) { return d.year; }).filter(function (y) { return given(y) && y > 0; });
+    if (!years.length) return "";
+    var lo = Math.min.apply(null, years), hi = Math.max.apply(null, years);
+    return lo === hi ? String(lo) : lo + "\u2013" + hi;
+  }
+
+  // Replaces the discs of a collection or a season that has more than one by a single group, at the place of its
+  // first disc.
   function collapse(items) {
     var groups = {};
     items.forEach(function (d) {
-      var s = seasonOf(d);
+      var s = groupOf(d);
       if (!s) return;
-      if (!groups[s.key]) groups[s.key] = { key: s.key, name: s.name, season: s.season, discs: [] };
+      if (!groups[s.key]) groups[s.key] = { key: s.key, name: s.name, season: s.season, collection: !!s.collection, discs: [] };
       groups[s.key].discs.push(d);
     });
     var out = [], placed = {};
     items.forEach(function (d) {
-      var s = seasonOf(d);
+      var s = groupOf(d);
       var g = s && groups[s.key];
       if (!g || g.discs.length < 2) { out.push(d); return; }
       if (placed[g.key]) return;
       placed[g.key] = true;
-      g.discs.sort(byDiscNumber);
+      g.discs.sort(g.collection ? byYear : byDiscNumber);
       out.push(g);
     });
     return out;
@@ -192,12 +214,12 @@
     S.focus.focus(S.$("catalog-tabs").querySelector(selector("data-tab", key)));
   }
 
-  // The discs of a season, as its card lists them: the ones the eye button hides left out.
+  // The discs of a season or a collection, as its card lists them: the ones the eye button hides left out.
   function seasonDiscs(key) {
     return tabDiscs().filter(function (d) {
-      var s = seasonOf(d);
+      var s = groupOf(d);
       return s && s.key === key && !seenHidden(d);
-    }).sort(byDiscNumber);
+    }).sort(key.indexOf(COLLECTION) === 0 ? byYear : byDiscNumber);
   }
 
   function selector(attr, value) {
@@ -281,6 +303,7 @@
     card.appendChild(element("span", "card-title", g.name));
     var number = resumed && seasonOf(resumed).disc;
     var note = open ? S.t("cat.nowOpen") : resumed ? (given(number) ? S.t("cat.continueDisc", { n: number }) : S.t("cat.continue"))
+      : g.collection ? (yearSpan(g.discs) ? yearSpan(g.discs) + " \u00b7 " : "") + S.t("cat.collection")
       : g.season === null ? (first.year ? String(first.year) : "") : S.t("cat.season", { n: g.season });
     card.appendChild(element("span", "card-resume", note));
 
@@ -489,7 +512,7 @@
         list.querySelector(selector("data-group", lastId));
       // a disc that is now inside a season's card
       var disc = !again && data.discs.filter(function (d) { return d.id === lastId; })[0];
-      var inSeason = disc && seasonOf(disc);
+      var inSeason = disc && groupOf(disc);
       if (inSeason) again = list.querySelector(selector("data-group", inSeason.key));
     }
     if (!data.discs.length && !list.querySelector(".empty")) {
@@ -560,6 +583,7 @@
       }, showError).then(S.splashDone, S.splashDone);
     },
     seasonOf: seasonOf,
+    groupOf: groupOf,
     // A disc of the library by its id (null when the account does not see it).
     disc: function (id) { return (data ? data.discs : []).filter(function (d) { return d.id === id; })[0] || null; },
     tab: activeTab,
