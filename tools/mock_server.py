@@ -78,7 +78,7 @@ lock = threading.Lock()
 state = {}
 log = []
 tokens = set()
-USER = {"id": 1, "name": "Ana", "admin": True, "jellyfin": False}
+USER = {"id": 1, "username": "ana", "name": "Ana", "admin": True, "jellyfin": False}
 MEDIA_TOKEN = "m1"
 # Calls an app makes before it has logged in, as on the real server.
 OPEN = ("/api/info", "/api/auth/token", "/api/quickconnect")
@@ -387,11 +387,11 @@ class Handler(BaseHTTPRequestHandler):
                 log.append({"action": "resume_clear", "value": disc["id"]})
                 self.send_json(200, {"ok": True})
             elif path == "/api/auth/token":
-                if str(body.get("name", "")).strip().lower() == "ana" and body.get("password") == "secret":
+                if str(body.get("username", "")).strip().lower() == "ana" and body.get("password") == "secret":
                     log.append({"action": "device", "value": body.get("device")})
                     self.send_json(200, self.login("password"))
                 else:
-                    self.send_json(401, {"error": "Wrong name or password", "code": "wrong_login"})
+                    self.send_json(401, {"error": "Wrong username or password", "code": "wrong_login"})
             elif path == "/api/auth/logout":
                 tokens.discard(self.token())
                 log.append({"action": "logout", "value": None})
