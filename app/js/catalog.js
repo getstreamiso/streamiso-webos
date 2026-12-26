@@ -497,6 +497,10 @@
       S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
       // who is watching now comes with the library; without it, the library still shows
       var sessions = S.api.sessions().then(null, function () { return []; });
+      // the user as the server has them now: a language chosen there since starts the app again in it
+      S.api.me().then(function () {
+        if (S.wantedLanguage() !== S.language()) location.reload();
+      }, function () { /* the library tells what is wrong */ });
       return Promise.all([S.api.discs(), sessions]).then(function (answers) {
         watching = answers[1];
         load(answers[0]);

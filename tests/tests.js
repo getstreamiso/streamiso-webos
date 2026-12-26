@@ -1639,6 +1639,26 @@
         check("a card's note", /Continuar em 42:15/.test(discCard(DVD_RESUME).textContent), discCard(DVD_RESUME).textContent);
         localStorage.removeItem("streamiso.lang");
       });
+    },
+
+    // The language chosen for the user on the server wins over the TV's, once the library has asked for the user.
+    function userLanguage() {
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/set", { user_lang: "pt-BR" });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return S().language() === "pt-BR" && doc().querySelector(".card:focus"); }, "the library in the user's language");
+      }).then(function () {
+        var titles = Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (el) { return el.textContent; });
+        check("the user's Portuguese, on an English TV", titles[0] === "Continuar" && doc().documentElement.lang === "pt-BR", titles);
+        var kept = JSON.parse(localStorage.getItem("streamiso.servers"))[0].user;
+        check("the language is kept with the login", kept.lang === "pt-BR", kept);
+        return post("/_mock/set", { user_lang: "" });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library again");
+      }).then(function () { return sleep(800); }).then(function () {
+        check("no language chosen: the TV's", S().language() === "en", S().language());
+        return post("/_mock/reset");
+      });
     }
   ];
 
