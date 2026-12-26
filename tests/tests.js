@@ -1276,6 +1276,37 @@
       });
     },
 
+    // A to Z beside the cards: a letter jumps to the first card of the DVDs and CDs under it; one without a card is
+    // dimmed, and right at the end of a row reaches the letters.
+    function letters() {
+      var letter = function (l) {
+        return Array.prototype.filter.call(doc().querySelectorAll("#catalog-letters .letter"), function (b) { return b.textContent === l; })[0];
+      };
+      return toCatalog().then(function () {
+        check("the letters show", shown("catalog-letters") && doc().querySelectorAll("#catalog-letters .letter").length === 27);
+        check("one with no card is dimmed", letter("X").classList.contains("off") && !letter("X").hasAttribute("data-focusable"));
+        check("a title without accents and digits sorts under #", S().catalog.letterOf("\u00c9dith") === "E" && S().catalog.letterOf("1917") === "#");
+        S().focus.focus(letter("S"));
+        return press("enter");
+      }).then(function () {
+        var title = active().querySelector(".card-title");
+        check("a letter jumps to its first card", !!title && /^S/.test(title.textContent) && !!active().closest(".grid.kind"), title && title.textContent);
+        var row = doc().querySelectorAll(".grid.kind")[0].querySelectorAll(".card");
+        S().focus.focus(row[6]);
+        return press("right");
+      }).then(function () {
+        check("right at the end of a row reaches the letters", active().classList.contains("letter"), active().className);
+        return press("left");
+      }).then(function () {
+        check("left goes back to the cards", active().classList.contains("card"), active().className);
+        S().focus.focus(doc().querySelector('#catalog-tabs [data-tab="playlists"]'));
+        return press("enter");
+      }).then(function () {
+        check("no letters on the Playlists tab", !shown("catalog-letters"));
+        localStorage.removeItem("streamiso.tab");
+      });
+    },
+
     // A CD has no picture: its splash connects the sound, not the video.
     function cdConnectingSound() {
       var steps = function () { return [].map.call($("splash-steps").children, function (li) { return li.className; }).join(","); };
