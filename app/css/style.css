@@ -339,4 +339,4 @@ body.cd-mode #react-legend { display: none; }
 #together .invite { display: flex; align-items: center; margin-bottom: 18px; }
 #together .invite canvas { flex: none; width: 220px; height: 220px; margin-right: 26px; border-radius: 8px; }
 #together .link { font-size: 24px; word-break: break-all; }
-#together .person { margin: 0 0 10px; padding: 10px 22px; }
+#together .member { margin: 0 0 10px; padding: 10px 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
