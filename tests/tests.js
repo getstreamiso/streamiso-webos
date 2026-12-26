@@ -1303,6 +1303,30 @@
       });
     },
 
+    // "Because you watched" from the server: a row of the discs it recommends in the tab, one row of cards; a
+    // row with too few cards is not shown.
+    function becauseRows() {
+      var MARMALADE = "d00000000002";
+      var recs = ["d00000000007", "d00000000016", "d00000000011", "d00000000003", "d00000000005"];
+      var row = function () { return doc().querySelector('.grid[data-section^="Because you watched"]'); };
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/because", { rows: [{ from: MARMALADE, discs: recs }] });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("a row named after the disc watched", !!row() && row().getAttribute("data-section") === "Because you watched Moonlit Marmalade",
+          Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (t) { return t.textContent; }));
+        var ids = Array.prototype.map.call(row().querySelectorAll(".card"), function (c) { return c.getAttribute("data-id"); });
+        check("its discs, in the server's order", JSON.stringify(ids) === JSON.stringify(recs), ids);
+        return post("/_mock/because", { rows: [{ from: MARMALADE, discs: recs.slice(0, 3) }] });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("no row with too few cards", !row());
+        return post("/_mock/reset");
+      });
+    },
+
     // A to Z beside the cards: a letter jumps to the first card of the DVDs and CDs under it; one without a card is
     // dimmed, and right at the end of a row reaches the letters.
     function letters() {

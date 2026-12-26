@@ -404,6 +404,23 @@
       });
   }
 
+  // ---------------------------------------------------------------- because you watched
+  // The server's rows (GET /api/discs because): one of a disc watched in this tab, with the cards shown of the
+  // discs it recommends, when there are enough of them; one row of cards.
+  var BECAUSE_MIN = 4;
+  function becauseRows(discs) {
+    var inTab = {};
+    discs.forEach(function (d) { inTab[d.id] = d; });
+    var out = [];
+    (data.because || []).forEach(function (r) {
+      var from = inTab[r.from];
+      var list = (r.discs || []).map(function (id) { return inTab[id]; })
+        .filter(function (d) { return d && !d.resume && !seenHidden(d); });
+      if (from && list.length >= BECAUSE_MIN) out.push({ from: from, discs: list.slice(0, GENRE_ROW_MAX) });
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- A to Z
   var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
   var LETTERS_MIN = 12;  // the fewest cards of the DVDs and CDs that bring the letters
@@ -535,8 +552,11 @@
     // then the next disc of each series begun, also left in its season's card
     var next = nextUp(discs);
     addSection(list, S.t("cat.nextUp"), discs.filter(function (d) { return next.indexOf(d) !== -1; }), data.playing);
-    // then a row of each of the most common genres, in a library's tab
+    // then "Because you watched" and a row of each of the most common genres, in a library's tab
     if (activeTab().indexOf(LIBRARY) === 0) {
+      becauseRows(discs).forEach(function (r) {
+        addSection(list, S.t("cat.because", { title: r.from.title }), r.discs, data.playing);
+      });
       genreRows(collapse(rest.filter(function (d) { return !seenHidden(d); }))).forEach(function (r) {
         addSection(list, r.genre, r.discs, data.playing);
       });
