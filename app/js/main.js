@@ -101,6 +101,7 @@
     S.login.init();
     S.catalog.init({
       open: function (disc) { S.discPage.open(disc); },
+      join: function (disc, session) { S.player.join(disc, session); },
       servers: function () { S.servers.show(); }
     });
     S.discPage.init({
@@ -108,7 +109,8 @@
       back: function () { S.catalog.show(); }
     });
     // Leaving a disc returns to its page.
-    S.player.init({ exit: function () { S.discPage.reopen(); } });
+    // Leaving a session joined from Watching now returns to the library.
+    S.player.init({ exit: function (joined) { if (joined) S.catalog.show(); else S.discPage.reopen(); } });
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) S.player.onHidden();

@@ -8,11 +8,13 @@
   var KEYS = {
     37: "left", 38: "up", 39: "right", 40: "down", 13: "enter", 461: "back",
     415: "play", 19: "pause", 413: "stop", 417: "forward", 412: "rewind", 457: "info",
+    403: "red", 404: "green", 405: "yellow", 406: "blue",
     27: "back"  // Esc on a PC keyboard
   };
   // Letters for trying the other media keys on a PC keyboard. LG remotes have no play/pause toggle and no
   // next or previous, so these are PC only.
-  var PC_KEYS = { " ": "playpause", s: "stop", f: "forward", r: "rewind", n: "next", p: "prev", i: "info" };
+  var PC_KEYS = { " ": "playpause", s: "stop", f: "forward", r: "rewind", n: "next", p: "prev", i: "info",
+    1: "red", 2: "green", 3: "yellow", 4: "blue" };
 
   // PalmServiceBridge is how a webOS web app reaches the TV's services. LG's webOSTV.js uses it too.
   function hasWebOS() { return typeof window.PalmServiceBridge === "function"; }

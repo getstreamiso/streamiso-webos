@@ -13,8 +13,12 @@
 (function (S) {
   "use strict";
 
-  var config = { bdOpeningMs: 60000, readyTimeoutMs: 25000, barHideMs: 6000, pollMs: 1000, osdMs: 2500, idleGraceMs: 5000, startRetries: 20, soundCheckMs: 2000, scrubCommitMs: 600, navWindowMs: 5000 };
+  var config = { bdOpeningMs: 60000, readyTimeoutMs: 25000, barHideMs: 6000, pollMs: 1000, groupMs: 2000, osdMs: 2500, idleGraceMs: 5000, startRetries: 20, soundCheckMs: 2000, scrubCommitMs: 600, navWindowMs: 5000 };
   var ARROWS = { left: 1, right: 1, up: 1, down: 1 };
+  // The color keys send these reactions of the server's list: ❤️ 😂 👏 🔥
+  var COLORS = { red: 0, green: 1, yellow: 4, blue: 5 };
+  var COLOR_ORDER = ["red", "green", "yellow", "blue"];
+  var CHAT_LINES = 4, CHAT_MS = 8000, FLOAT_MS = 3200;
   var SCRUB_RUN_MS = 700;
   var STATUS_SETTLE_MS = 300;
   var MENU_MAX_SECONDS = 300;
@@ -212,6 +216,80 @@
     }
   }
 
+  // ------------------------------------------------------------- watching together
+  // The session's chat and reactions, over the picture as they come. The first answer only says where the chat is.
+  function pollGroup() {
+    var current = session;
+    if (!current || current.groupBusy) return;
+    current.groupBusy = true;
+    S.api.group(current.groupLast).then(function (g) {
+      current.groupBusy = false;
+      if (current !== session) return;
+      var first = current.groupLast === null;
+      if (!current.group) renderLegend(g.reactions || []);
+      current.group = g;
+      current.groupLast = g.last;  // a group that starts over (another disc) keeps its ids going
+      if (!first) (g.messages || []).forEach(showMessage);
+    }, function () { current.groupBusy = false; });
+  }
+
+  function showMessage(m) {
+    if (m.reaction) floatUp(m.reaction, m.user.name);
+    else if (m.text) chatLine(m.user.name, m.text);
+  }
+
+  function chatLine(name, text) {
+    var box = S$("chat");
+    var line = document.createElement("div");
+    line.className = "line";
+    var who = document.createElement("b");
+    who.textContent = name + " ";
+    line.appendChild(who);
+    line.appendChild(document.createTextNode(text));
+    box.appendChild(line);
+    while (box.children.length > CHAT_LINES) box.removeChild(box.firstChild);
+    box.hidden = false;
+    setTimeout(function () {
+      if (line.parentNode) line.parentNode.removeChild(line);
+      if (!box.children.length) box.hidden = true;
+    }, CHAT_MS);
+  }
+
+  function floatUp(emoji, name) {
+    var el = document.createElement("div");
+    el.className = "float";
+    el.style.left = (6 + Math.random() * 26) + "%";
+    el.appendChild(document.createTextNode(emoji));
+    var who = document.createElement("span");
+    who.textContent = name;
+    el.appendChild(who);
+    S$("floats").appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, FLOAT_MS);
+  }
+
+  // The color keys and their reactions, on the bar.
+  function renderLegend(list) {
+    var box = S$("react-legend");
+    box.innerHTML = "";
+    COLOR_ORDER.forEach(function (color) {
+      var emoji = list[COLORS[color]];
+      if (!emoji) return;
+      var item = document.createElement("span");
+      item.className = "key " + color;
+      item.textContent = emoji;
+      box.appendChild(item);
+    });
+  }
+
+  function react(color) {
+    var list = session.group && session.group.reactions;
+    var emoji = list && list[COLORS[color]];
+    if (!emoji) return;
+    S.api.react(emoji).then(pollGroup, function (err) {
+      osd(err.kind === "network" ? S.t("pl.noAnswer") : S.errorText(err));
+    });
+  }
+
   // ------------------------------------------------------------------ rendering
   function renderTracks(st) {
     var current = typeof st.track === "number" ? st.track : -1;
@@ -371,6 +449,8 @@
     var current = session;
     if (!current || current.starting || current.started || !current.streamReady || !current.vlcUp) return;
     current.starting = true;
+    // Someone who joined does not start the disc: whoever opened it did (or paused it).
+    if (current.joined) { started(); return; }
     var attempts = 0;
     function attempt() {
       if (current !== session) return;
@@ -500,6 +580,8 @@
     }, config.readyTimeoutMs);
     session.poll = setInterval(poll, config.pollMs);
     poll();
+    session.groupPoll = setInterval(pollGroup, config.groupMs);
+    pollGroup();
   }
 
   // The video stopped while the disc plays on (the network, the server's encoder or the TV's player). Only the
@@ -593,6 +675,7 @@
   function teardown() {
     if (!session) return;
     clearInterval(session.poll);
+    clearInterval(session.groupPoll);
     clearTimeout(session.readyTimer);
     clearTimeout(session.barTimer);
     clearTimeout(session.scrubTimer);
@@ -605,14 +688,20 @@
     S$("cd").hidden = true;
     S$("hint").hidden = true;
     S$("osd").hidden = true;
+    S$("chat").hidden = true;
+    S$("chat").innerHTML = "";
+    S$("floats").innerHTML = "";
+    S$("react-legend").innerHTML = "";
     document.body.classList.remove("cd-mode");
   }
 
+  // A session joined from Watching now plays on for the others.
   function leave() {
     if (S.dialog.isOpen()) S.dialog.close();
-    S.api.stop().catch(function () { /* the library shows if the server is gone */ });
+    var joined = !!(session && session.joined);
+    if (!joined) S.api.stop().catch(function () { /* the library shows if the server is gone */ });
     teardown();
-    onExit();
+    onExit(joined);
   }
 
   // --------------------------------------------------------------------- the API
@@ -628,77 +717,85 @@
     },
     isOpen: function () { return !!session; },
     // start: { title, chapter } opens a DVD at one of its titles or chapters instead; { track } a CD at a track.
-    open: function (disc, resume, start) {
-      S.show("player");
-      session = {
-        disc: disc, resume: resume && !start, start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
-        status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
-        streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
-        audible: null, barOpen: false, pop: null
-      };
-      document.body.classList.toggle("cd-mode", session.kind === "cd");
-      fillSplash(disc);
-      showLoading("");
-      S.focus.setScope(S$("sink"));
-      S.tv.keepScreenOn(true);
-      var current = session;
-      S.api.play(disc.id, resume, start).then(S.api.player).then(function (info) {
-        if (current !== session) return;
-        if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
-        startStream(info);
-      }, function (err) {
-        if (current !== session) return;
-        failure(S.t(err.kind === "network" ? "pl.unreachable" : "pl.discNotOpened"),
-          err.kind === "network" ? S.t("pl.noAnswerFrom", { server: S.api.server() }) : S.errorText(err), reopen);
-      });
-    },
-    handleKey: function (name) {
-      if (!session) return;
-      // A key press is what lets an engine turn the sound on.
-      if (session.started && session.audible === false && session.stream) session.stream.unlock();
-
-      if (!session.started) {
-        if (name === "back" || name === "stop") leave();
-        return;
-      }
-      if (mediaKey(name)) {
-        if (session && session.barOpen) bumpBar();
-        return;
-      }
-      var onProgress = document.activeElement === S$("progress");
-      if (session.kind === "cd") {
-        if (name === "back") leave();
-        else if (name === "enter") S.focus.activate();
-        else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
-        else if (ARROWS[name]) S.focus.move(name);
-        return;
-      }
-      if (!session.barOpen) {
-        if (name === "info" || (name === "back" && inMenu())) openBar();
-        else if (name === "back") sendReturn();
-        else if (name === "left" || name === "right") sendNav(name);
-        else if (name === "up" || name === "down" || name === "enter") {
-          if (keysGoToDisc()) sendNav(name === "enter" ? "activate" : name);
-          else openBar();
-        }
-        return;
-      }
-      bumpBar();
-      if (name === "back") { if (session.pop) closePop(); else closeBar(); }
-      else if (name === "info") closeBar();
-      else if (name === "enter") S.focus.activate();
-      else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
-      else if (ARROWS[name]) S.focus.move(name);
-    },
+    open: function (disc, resume, start) { begin(disc, resume, start, null); },
+    // Joins a session someone else opened (Watching now): it plays on as it is, and leaving does not stop it.
+    join: function (disc, id) { begin(disc, false, null, id); },
+    handleKey: handleKey,
     // The app went to the background (Home, Source): do not let the film run on with nobody watching.
     onHidden: function () {
-      if (session && session.started && session.status && session.status.state === "playing") {
+      if (session && !session.joined && session.started && session.status && session.status.state === "playing") {
         session.status.state = "paused";
         fire("toggle");
       }
     },
     // The stream stopped (see stream.js). Before the disc started, the start-up timeout reports what went wrong.
     streamLost: function (reason) { if (session && session.started) reconnect(reason); },
-    onClosing: function () { if (session) S.api.stopBeacon(); }
+    onClosing: function () { if (session && !session.joined) S.api.stopBeacon(); }
   };
+
+  function begin(disc, resume, start, joinId) {
+    S.show("player");
+    session = {
+      disc: disc, resume: resume && !start, start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
+      status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
+      streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
+      audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false
+    };
+    document.body.classList.toggle("cd-mode", session.kind === "cd");
+    fillSplash(disc);
+    showLoading("");
+    S.focus.setScope(S$("sink"));
+    S.tv.keepScreenOn(true);
+    var current = session;
+    var opening = joinId ? (S.api.join(joinId), S.api.player()) : S.api.play(disc.id, resume, start).then(S.api.player);
+    opening.then(function (info) {
+      if (current !== session) return;
+      if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
+      startStream(info);
+    }, function (err) {
+      if (current !== session) return;
+      failure(S.t(err.kind === "network" ? "pl.unreachable" : "pl.discNotOpened"),
+        err.kind === "network" ? S.t("pl.noAnswerFrom", { server: S.api.server() }) : S.errorText(err), reopen);
+    });
+  }
+
+  function handleKey(name) {
+    if (!session) return;
+    // A key press is what lets an engine turn the sound on.
+    if (session.started && session.audible === false && session.stream) session.stream.unlock();
+
+    if (!session.started) {
+      if (name === "back" || name === "stop") leave();
+      return;
+    }
+    if (COLORS[name] !== undefined) { react(name); return; }
+    if (mediaKey(name)) {
+      if (session && session.barOpen) bumpBar();
+      return;
+    }
+    var onProgress = document.activeElement === S$("progress");
+    if (session.kind === "cd") {
+      if (name === "back") leave();
+      else if (name === "enter") S.focus.activate();
+      else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
+      else if (ARROWS[name]) S.focus.move(name);
+      return;
+    }
+    if (!session.barOpen) {
+      if (name === "info" || (name === "back" && inMenu())) openBar();
+      else if (name === "back") sendReturn();
+      else if (name === "left" || name === "right") sendNav(name);
+      else if (name === "up" || name === "down" || name === "enter") {
+        if (keysGoToDisc()) sendNav(name === "enter" ? "activate" : name);
+        else openBar();
+      }
+      return;
+    }
+    bumpBar();
+    if (name === "back") { if (session.pop) closePop(); else closeBar(); }
+    else if (name === "info") closeBar();
+    else if (name === "enter") S.focus.activate();
+    else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
+    else if (ARROWS[name]) S.focus.move(name);
+  }
 })(window.Streamiso);

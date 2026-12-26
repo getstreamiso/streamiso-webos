@@ -60,7 +60,7 @@
 
   // LG remote codes. The keys an LG remote does not have are pressed as the PC keyboard letters that stand in for them.
   var CODES = { left: 37, up: 38, right: 39, down: 40, enter: 13, back: 461, play: 415, pause: 19,
-    stop: 413, forward: 417, rewind: 412, info: 457 };
+    stop: 413, forward: 417, rewind: 412, info: 457, red: 403, green: 404, yellow: 405, blue: 406 };
   var LETTERS = { playpause: " ", next: "n", prev: "p" };
   function press(name) {
     var target = doc().activeElement && doc().activeElement.tagName !== "IFRAME" ? doc().activeElement : doc().body;
@@ -1455,6 +1455,59 @@
       }).then(function () {
         check("too many drops end in a dialog", !$("dialog").hidden && /keeps stopping/.test($("dialog-title").textContent), $("dialog-title").textContent);
         return press("back");
+      });
+    },
+
+    // Watching together: a session someone else opened shows under Watching now. OK joins it without opening or
+    // starting the disc; the chat and the reactions show over the picture, a color key sends one, a command the TV
+    // may not give says why, and leaving does not stop the disc.
+    function watchingTogether() {
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/watching", { id: "d00000000014" });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector('[data-session="2"]'); }, "Watching now");
+      }).then(function () {
+        var titles = Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (el) { return el.textContent; });
+        var card = doc().querySelector('[data-session="2"]');
+        check("Watching now comes first", titles[0] === "Watching now", titles);
+        check("with who watches", /Bia/.test(card.textContent), card.textContent);
+        return clearLog().then(function () {
+          S().focus.focus(card);
+          return press("enter");
+        });
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the joined session");
+      }).then(function () { return sleep(300); }).then(actions).then(function (log) {
+        check("joining neither opens nor starts the disc", !hasAction(log, "play") && !hasAction(log, "start") && !hasAction(log, "resume_apply"), log);
+        return post("/_mock/say", { text: "Oi, Ana!" });
+      }).then(function () {
+        return until(function () { return shown("chat") && /Bia/.test($("chat").textContent) && /Oi, Ana!/.test($("chat").textContent); }, "the chat line");
+      }).then(function () {
+        check("a message shows over the picture", true);
+        return post("/_mock/say", { reaction: "\uD83D\uDD25" });
+      }).then(function () {
+        return until(function () { return doc().querySelector("#floats .float"); }, "the reaction");
+      }).then(function () {
+        check("a reaction floats up, with who sent it", /Bia/.test(doc().querySelector("#floats .float").textContent));
+        return clearLog().then(function () { return press("red"); });
+      }).then(function () { return sleep(400); }).then(actions).then(function (log) {
+        check("the red key sends a heart", hasAction(log, "chat", "\u2764\ufe0f"), log);
+        return press("info");
+      }).then(function () {
+        check("the bar shows the color keys", $("react-legend").children.length === 4 && /red/.test($("react-legend").children[0].className),
+          $("react-legend").innerHTML);
+        return press("back");
+      }).then(function () {
+        return post("/_mock/set", { no_control: true });
+      }).then(function () { return press("right"); }).then(function () {
+        return until(function () { return shown("osd") && /Only who controls/.test($("osd").textContent); }, "the refusal");
+      }).then(function () {
+        check("a command the TV may not give says why", true);
+        return clearLog().then(function () { return press("stop"); });
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog"; }, "the library");
+      }).then(function () { return sleep(300); }).then(actions).then(function (log) {
+        check("leaving a joined session goes back to the library, and does not stop it", !hasAction(log, "stop"), log);
       });
     },
 

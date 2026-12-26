@@ -258,6 +258,12 @@
       var body = { action: action };
       if (value !== undefined) body.value = value;
       return request(base, session + "/command", body);
-    }
+    },
+    // Watching together: the server's sessions, joining one (the routes above then drive it), its group (who watches
+    // and controls it, and its chat after a message id) and a reaction sent to it.
+    sessions: function () { return request(base, "/api/sessions").then(function (data) { return data.sessions || []; }); },
+    join: function (id) { session = "/api/sessions/" + encodeURIComponent(id); },
+    group: function (after) { return request(base, session + "/group" + (after ? "?after=" + encodeURIComponent(after) : "")); },
+    react: function (emoji) { return request(base, session + "/chat", { reaction: emoji }); }
   };
 })(window.Streamiso);

@@ -10,6 +10,8 @@
   var openKey = null;         // the season whose discs show right after its card, if any
   var observer = null;
   var onOpen = null, onServers = null;
+  var onJoin = null;
+  var watching = [];  // the server's sessions, for Watching now
   // The "Hide watched" switch, on unless turned off. (It replaced "streamiso.showSeen", which is ignored, so
   // every TV starts with it on.)
   var SEEN_KEY = "streamiso.hideSeen";
@@ -212,7 +214,8 @@
     return parts.length ? " · " + parts.join(" ") : "";
   }
 
-  function buildCard(disc, playing) {
+  // onPick: what a press does, instead of opening the disc's page.
+  function buildCard(disc, playing, onPick) {
     var card = element("button", "card " + disc.kind);
     card.type = "button";
     card.tabIndex = -1;
@@ -237,7 +240,7 @@
     var note = disc.id === playing ? S.t("cat.nowOpen") : disc.resume ? S.t("cat.continueAt", { time: S.formatTime(disc.resume.time) }) : "";
     card.appendChild(element("span", "card-resume", note));
 
-    card.addEventListener("click", function () { lastId = disc.id; onOpen(disc); });
+    card.addEventListener("click", function () { lastId = disc.id; (onPick || onOpen)(disc); });
     card.addEventListener("focus", function () { lastId = disc.id; });
     return card;
   }
@@ -279,6 +282,34 @@
     card.setAttribute("aria-label", groupHeading(g));
     card.addEventListener("focus", function () { lastId = g.key; });
     return card;
+  }
+
+  // Who watches a session: its viewers, else who opened it.
+  function watcherNames(s) {
+    var names = [];
+    (s.viewers || []).forEach(function (v) { if (names.indexOf(v.user.name) === -1) names.push(v.user.name); });
+    if (!names.length && s.opened_by) names.push(s.opened_by.user.name);
+    return names;
+  }
+
+  // Watching now: the sessions playing a disc this account sees. A press joins one, to watch it together.
+  function addWatching(list) {
+    var items = [];
+    watching.forEach(function (s) {
+      var disc = s.disc && S.catalog.disc(s.disc.id);
+      if (disc) items.push({ session: s, disc: disc });
+    });
+    if (!items.length) return;
+    list.appendChild(element("div", "section-title", S.t("cat.watchingNow")));
+    var grid = element("div", "grid");
+    items.forEach(function (it) {
+      var card = buildCard(it.disc, null, function (disc) { onJoin(disc, it.session.id); });
+      card.removeAttribute("data-id");
+      card.setAttribute("data-session", it.session.id);
+      card.querySelector(".card-resume").textContent = watcherNames(it.session).join(", ");
+      grid.appendChild(card);
+    });
+    list.appendChild(grid);
   }
 
   function addSection(list, title, items, playing) {
@@ -370,6 +401,7 @@
       if (it.discs) it.discs.forEach(function (d) { grouped[d.id] = true; });
     });
     var rest = discs.filter(function (d) { return !d.resume || grouped[d.id]; });
+    addWatching(list);
     var onlyCd = progress.every(function (d) { return d.kind === "cd"; });
     var anyCd = progress.some(function (d) { return d.kind === "cd"; });
     addSection(list, S.t(onlyCd ? "cat.continueListening" : anyCd ? "cat.continue" : "cat.continueWatching"), progress, data.playing);
@@ -454,6 +486,7 @@
   S.catalog = {
     init: function (handlers) {
       onOpen = handlers.open;
+      onJoin = handlers.join;
       onServers = handlers.servers;
       S.$("catalog-settings").addEventListener("click", onServers);
       S.$("catalog-seen").addEventListener("click", toggleSeen);
@@ -461,7 +494,12 @@
     show: function () {
       S.show("catalog");
       S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
-      return S.api.discs().then(load, showError).then(S.splashDone, S.splashDone);
+      // who is watching now comes with the library; without it, the library still shows
+      var sessions = S.api.sessions().then(null, function () { return []; });
+      return Promise.all([S.api.discs(), sessions]).then(function (answers) {
+        watching = answers[1];
+        load(answers[0]);
+      }, showError).then(S.splashDone, S.splashDone);
     },
     seasonOf: seasonOf,
     // A disc of the library by its id (null when the account does not see it).

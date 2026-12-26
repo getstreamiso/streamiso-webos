@@ -102,6 +102,24 @@ langs = {}  # the DVD languages chosen, by disc
 KEPT = {d["id"]: (d["resume"], d["watched"], d["favorite"]) for d in DISCS}
 
 
+chat = []  # the session's chat: {id, user, at, text, reaction}
+REACTIONS = ["\u2764\ufe0f", "\U0001f602", "\U0001f62e", "\U0001f622", "\U0001f44f", "\U0001f525"]
+BIA = {"id": 7, "name": "Bia"}
+
+
+def say(user, text=None, reaction=None):
+    message = {"id": (chat[-1]["id"] if chat else 40) + 1, "user": user, "at": int(time.time()), "text": text, "reaction": reaction}
+    chat.append(message)
+    return message
+
+
+def session_view():
+    disc = state["disc"]
+    bia = {"user": BIA}
+    return {"id": "2", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
+            "opened_by": bia if state["others"] else None, "viewers": [bia] if state["others"] else []}
+
+
 def reset():
     for d in DISCS:
         d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
@@ -115,7 +133,10 @@ def reset():
                   # Quick Connect: the code an app is showing, and whether someone typed it
                   "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False,
                   # every session of the player plays a disc: playing answers 409 no_free_session
-                  "busy": False})
+                  "busy": False,
+                  # watching together: someone else (Bia) opened the disc, and whether the TV may control it
+                  "others": False, "no_control": False})
+    del chat[:]
     # The apps' logins. "tok-test" is the one the tests start with.
     tokens.clear()
     tokens.add("tok-test")
@@ -242,6 +263,8 @@ def command(action, value):
     disc = state["disc"]
     if not disc:
         return 409, {"error": "nothing is playing"}
+    if state["no_control"] and action not in ("start", "resume_apply"):
+        return 403, {"error": "Only who controls this session can do that", "code": "not_in_control"}
     if not vlc_ready():
         return 503, {"error": "VLC is not ready"}
     advance()
@@ -406,6 +429,14 @@ class Handler(BaseHTTPRequestHandler):
                 disc = state["disc"]
                 self.send_json(200, {"id": "2", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
                                      "opened_by": None, "viewers": [], "player": self.player_info()})
+            elif path == "/api/sessions":
+                self.send_json(200, {"sessions": [session_view()] if state["disc"] else []})
+            elif path == "/api/sessions/2/group":
+                after = int((re.search(r"[?&]after=(\d+)", self.path) or [None, "0"])[1])
+                group = dict(session_view(), control={"everyone": not state["no_control"], "users": []},
+                             can_control=not state["no_control"], messages=[m for m in chat if m["id"] > after],
+                             last=chat[-1]["id"] if chat else 0, reactions=REACTIONS)
+                self.send_json(200, group)
             elif path == "/api/sessions/2/status":
                 self.send_json(200, status())
             elif path == "/healthz":
@@ -503,6 +534,21 @@ class Handler(BaseHTTPRequestHandler):
                 state.update({"qc_secret": "qc-%d" % int(time.time() * 1000), "qc_authorized": False})
                 log.append({"action": "quick_connect", "value": body.get("device")})
                 self.send_json(200, {"code": "123456", "secret": state["qc_secret"], "expires": int(time.time()) + 300})
+            elif path == "/api/sessions/2/chat":
+                if not state["disc"]:
+                    self.send_json(409, {"error": "nothing is playing", "code": "nothing_playing"})
+                    return
+                message = say({"id": 1, "name": "Ana"}, body.get("text"), body.get("reaction"))
+                log.append({"action": "chat", "value": body.get("reaction") or body.get("text")})
+                self.send_json(200, message)
+            elif path == "/_mock/watching":
+                # Bia opened a disc and watches it: playing, past its menu
+                state.update({"disc": find(body.get("id")), "others": True, "resume": False, "opened_at": time.time() - 10,
+                              "started": True, "paused": False, "time": 600.0, "in_menu": False, "tick": time.time()})
+                self.send_json(200, {"ok": True})
+            elif path == "/_mock/say":
+                say(BIA, body.get("text"), body.get("reaction"))
+                self.send_json(200, {"ok": True})
             elif path == "/api/sessions/2/stop":
                 state.update({"disc": None, "started": False})
                 log.append({"action": "stop", "value": None})

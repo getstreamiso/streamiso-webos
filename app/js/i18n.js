@@ -100,6 +100,7 @@
       "cat.continueAt": "Continue at {time}",
       "cat.continue": "Continue",
       "cat.nextUp": "Up next",
+      "cat.watchingNow": "Watching now",
       "cat.continueDisc": "Continue disc {n}",
       "cat.discs": "{n} discs",
       "cat.tracks": "{n} tracks",
@@ -233,6 +234,7 @@
 
       // The server's errors, by code (docs/API.md in the StreamISO repository)
       "err.nothing_playing": "Nothing is playing",
+      "err.not_in_control": "Only who controls this session can do that",
       "err.no_free_session": "Every player is busy with another disc: stop one first",
       "err.player_not_ready": "The player is not ready yet",
       "err.unknown_action": "The player does not know this command",
@@ -345,6 +347,7 @@
       "cat.continueAt": "Continuar em {time}",
       "cat.continue": "Continuar",
       "cat.nextUp": "Próximos episódios",
+      "cat.watchingNow": "Assistindo agora",
       "cat.continueDisc": "Continuar disco {n}",
       "cat.discs": "{n} discos",
       "cat.tracks": "{n} faixas",
@@ -476,6 +479,7 @@
       "step.asking the server for the plain video": "pedindo o vídeo simples ao servidor",
 
       "err.nothing_playing": "Nada está tocando",
+      "err.not_in_control": "Só quem controla esta sessão pode fazer isso",
       "err.no_free_session": "Todos os players estão ocupados com outro disco: pare um primeiro",
       "err.player_not_ready": "O player ainda não está pronto",
       "err.unknown_action": "O player não conhece este comando",
