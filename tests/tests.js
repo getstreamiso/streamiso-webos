@@ -1276,6 +1276,33 @@
       });
     },
 
+    // A library's tab with enough DVDs has a row of each of its most common genres, one row of cards, the discs not
+    // yet watched first; a disc chosen in the DVDs comes back focused there, not in its genre's row.
+    function genreRows() {
+      var ids = ["d00000000003", "d00000000004", "d00000000005", "d00000000006"];
+      var row = function () { return doc().querySelector('.grid[data-section="Drama"]'); };
+      return post("/_mock/reset").then(function () {
+        return post("/_mock/genres", { ids: ids, genres: ["Drama"] });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("a row for the common genre", !!row() && !row().classList.contains("kind"),
+          Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (t) { return t.textContent; }));
+        var cards = row().querySelectorAll(".card");
+        check("one row of cards, not watched first", cards.length >= 5 && cards.length <= 7 && !cards[0].querySelector(".seen"), cards.length);
+        check("no row for a genre with few discs", !doc().querySelector('.grid[data-section="Mystery"]'));
+        S().focus.focus(doc().querySelector('.grid.kind [data-id="d00000000004"]'));
+        return press("enter").then(function () { return until(onPlay, "the disc's page"); });
+      }).then(function () {
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && cardId() === "d00000000004"; }, "the library again");
+      }).then(function () {
+        check("back on the disc where it was chosen", !!active().closest(".grid.kind"), active().parentNode.getAttribute("data-section"));
+        return post("/_mock/reset");
+      });
+    },
+
     // A to Z beside the cards: a letter jumps to the first card of the DVDs and CDs under it; one without a card is
     // dimmed, and right at the end of a row reaches the letters.
     function letters() {
