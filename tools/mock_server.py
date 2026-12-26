@@ -458,7 +458,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
-                                     "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES})
+                                     "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES,
+                                     "because": state.get("because", [])})
             elif re.match(r"^/api/person/\d+$", path):
                 p = person(int(path.rsplit("/", 1)[1]))
                 self.send_json(200, p) if p else self.send_json(404, {"error": "no such person", "code": "no_such_person"})
@@ -649,6 +650,9 @@ class Handler(BaseHTTPRequestHandler):
                 for d in DISCS:
                     if d["id"] in body.get("ids", []):
                         d["genres"] = body.get("genres") or []
+                self.send_json(200, {"ok": True})
+            elif path == "/_mock/because":
+                state["because"] = body.get("rows") or []
                 self.send_json(200, {"ok": True})
             elif path == "/_mock/collection":
                 for d in DISCS:
