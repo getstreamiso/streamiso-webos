@@ -128,6 +128,10 @@
 
       // A disc's page, and the library's tabs
       "cat.favorites": "Favorites",
+      "ps.inLibrary": "In the library",
+      "ps.born": "Born {date}",
+      "ps.died": "Died {date}",
+      "ps.notLoaded": "This person's page did not load",
       "cat.noFavorites": "No favorites yet. Open a disc and press the heart on its page.",
       "cat.emptyLibrary": "This library has no discs yet.",
       "dp.play": "Play",
@@ -154,6 +158,12 @@
       "dp.director": "Director",
       "dp.creator": "Creator",
       "dp.tech": "Technical details",
+      "dp.langs": "Languages",
+      "dp.langsNote": "Just for you. Switching the audio or subtitles while watching is kept here too.",
+      "dp.langDefault": "Default ({lang})",
+      "dp.langByDisc": "as the disc sets",
+      "dp.subsOff": "Off",
+      "dp.menuLang": "Menus",
       "dp.video": "Video",
       "dp.audio": "Audio",
       "dp.subtitles": "Subtitles",
@@ -173,9 +183,6 @@
       "pl.next": "Next",
       "pl.back10": "Back 10 seconds",
       "pl.fwd10": "Forward 10 seconds",
-      "pl.volDown": "Volume down",
-      "pl.volUp": "Volume up",
-      "pl.mute": "Mute",
       "pl.return": "Return",
       "pl.discMenu": "Disc menu",
       "pl.audio": "Audio",
@@ -187,8 +194,6 @@
       "pl.noneOnDisc": "{what}: none on this disc",
       "pl.off": "Off",
       "pl.notHere": "Not available here",
-      "pl.volume": "Volume {n}%",
-      "pl.muted": "Muted",
       "pl.paused": "Paused",
       "pl.playing": "Playing",
       "pl.track": "Track {n}",
@@ -374,6 +379,10 @@
 
       // A disc's page, and the library's tabs
       "cat.favorites": "Favoritos",
+      "ps.inLibrary": "Na biblioteca",
+      "ps.born": "Nasceu em {date}",
+      "ps.died": "Morreu em {date}",
+      "ps.notLoaded": "A página desta pessoa não carregou",
       "cat.noFavorites": "Nenhum favorito ainda. Abra um disco e aperte o coração na página dele.",
       "cat.emptyLibrary": "Esta biblioteca ainda não tem discos.",
       "dp.play": "Assistir",
@@ -400,6 +409,12 @@
       "dp.director": "Direção",
       "dp.creator": "Criação",
       "dp.tech": "Informações técnicas",
+      "dp.langs": "Idiomas",
+      "dp.langsNote": "Só para você. Trocar o áudio ou a legenda durante a reprodução também fica guardado aqui.",
+      "dp.langDefault": "Padrão ({lang})",
+      "dp.langByDisc": "como o disco definir",
+      "dp.subsOff": "Desligadas",
+      "dp.menuLang": "Menus",
       "dp.video": "Vídeo",
       "dp.audio": "Áudio",
       "dp.subtitles": "Legendas",
@@ -418,9 +433,6 @@
       "pl.next": "Próximo",
       "pl.back10": "Voltar 10 segundos",
       "pl.fwd10": "Avançar 10 segundos",
-      "pl.volDown": "Diminuir o volume",
-      "pl.volUp": "Aumentar o volume",
-      "pl.mute": "Sem som",
       "pl.return": "Retornar",
       "pl.discMenu": "Menu do disco",
       "pl.audio": "Áudio",
@@ -432,8 +444,6 @@
       "pl.noneOnDisc": "{what}: nenhum neste disco",
       "pl.off": "Desligado",
       "pl.notHere": "Não disponível aqui",
-      "pl.volume": "Volume {n}%",
-      "pl.muted": "Sem som",
       "pl.paused": "Pausado",
       "pl.playing": "Reproduzindo",
       "pl.track": "Faixa {n}",
@@ -541,6 +551,69 @@
     Array.prototype.forEach.call(root.querySelectorAll("[data-t-label]"), function (el) {
       el.setAttribute("aria-label", S.t(el.getAttribute("data-t-label")));
     });
+  };
+
+  // Languages' names, for a disc's sound and subtitle tracks: webOS's engines (Chrome 38 to 79) have no
+  // Intl.DisplayNames. A code not listed shows as itself, in capitals.
+  var LANGS = {
+    pt: ["Portuguese", "Português"],
+    en: ["English", "Inglês"],
+    es: ["Spanish", "Espanhol"],
+    fr: ["French", "Francês"],
+    de: ["German", "Alemão"],
+    it: ["Italian", "Italiano"],
+    ja: ["Japanese", "Japonês"],
+    zh: ["Chinese", "Chinês"],
+    ko: ["Korean", "Coreano"],
+    ru: ["Russian", "Russo"],
+    nl: ["Dutch", "Holandês"],
+    sv: ["Swedish", "Sueco"],
+    da: ["Danish", "Dinamarquês"],
+    no: ["Norwegian", "Norueguês"],
+    nb: ["Norwegian", "Norueguês"],
+    fi: ["Finnish", "Finlandês"],
+    pl: ["Polish", "Polonês"],
+    cs: ["Czech", "Tcheco"],
+    sk: ["Slovak", "Eslovaco"],
+    hu: ["Hungarian", "Húngaro"],
+    ro: ["Romanian", "Romeno"],
+    bg: ["Bulgarian", "Búlgaro"],
+    el: ["Greek", "Grego"],
+    tr: ["Turkish", "Turco"],
+    he: ["Hebrew", "Hebraico"],
+    ar: ["Arabic", "Árabe"],
+    hi: ["Hindi", "Hindi"],
+    th: ["Thai", "Tailandês"],
+    id: ["Indonesian", "Indonésio"],
+    ms: ["Malay", "Malaio"],
+    vi: ["Vietnamese", "Vietnamita"],
+    uk: ["Ukrainian", "Ucraniano"],
+    hr: ["Croatian", "Croata"],
+    sr: ["Serbian", "Sérvio"],
+    sl: ["Slovenian", "Esloveno"],
+    is: ["Icelandic", "Islandês"],
+    ca: ["Catalan", "Catalão"],
+    eu: ["Basque", "Basco"],
+    gl: ["Galician", "Galego"],
+    la: ["Latin", "Latim"],
+    et: ["Estonian", "Estoniano"],
+    lv: ["Latvian", "Letão"],
+    lt: ["Lithuanian", "Lituano"],
+    fa: ["Persian", "Persa"],
+    ta: ["Tamil", "Tâmil"],
+    te: ["Telugu", "Telugo"],
+    bn: ["Bengali", "Bengali"],
+    tl: ["Tagalog", "Tagalo"]
+  };
+  S.langName = function (code) {
+    var c = String(code || "").toLowerCase().split(/[-_]/)[0];
+    var names = LANGS[c];
+    if (names) return names[lang === "pt-BR" ? 1 : 0];
+    try {
+      var name = new Intl.DisplayNames([lang], { type: "language" }).of(c);
+      if (name && name.toLowerCase() !== c) return name.charAt(0).toUpperCase() + name.slice(1);
+    } catch (e) { /* not in this engine */ }
+    return c.toUpperCase();
   };
 
   S.strings = STRINGS;  // for the tests: both languages have the same keys

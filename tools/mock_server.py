@@ -95,6 +95,7 @@ MEDIA_TOKEN = "m1"
 OPEN = ("/api/info", "/api/auth/token", "/api/quickconnect")
 
 
+langs = {}  # the DVD languages chosen, by disc
 # what reset() puts back after a test forgets a position or marks a disc
 KEPT = {d["id"]: (d["resume"], d["watched"], d["favorite"]) for d in DISCS}
 
@@ -103,6 +104,7 @@ def reset():
     for d in DISCS:
         d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
     state.clear()
+    langs.clear()
     state.update({"disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
                   "tick": time.time(), "volume": 80, "track": 0, "in_menu": True, "api_down": False,
                   "stream_silent": False, "audio_blocked": True, "unlock_blocked": 0, "fail_start": 0, "film_length": 6300,
@@ -141,7 +143,8 @@ def public_disc(disc):
 def title(n, duration, chapters=None, egg=""):
     return {"n": n, "duration": duration, "chapters": chapters or [0], "angles": 1,
             "video": {"codec": "MPEG-2", "standard": "NTSC", "aspect": "16:9", "width": 720, "height": 480},
-            "audio": [{"codec": "AC-3", "channels": 6, "lang": "en", "kind": ""}, {"codec": "AC-3", "channels": 2, "lang": "en", "kind": "commentary"}],
+            "audio": [{"codec": "AC-3", "channels": 6, "lang": "en", "kind": ""}, {"codec": "AC-3", "channels": 2, "lang": "en", "kind": "commentary"},
+                      {"codec": "AC-3", "channels": 2, "lang": "es", "kind": ""}],
             "subtitles": [{"lang": "pt", "kind": ""}], "egg": egg}
 
 
@@ -170,8 +173,30 @@ def detail(disc):
         titles = [title(1, 5400, [0, 900, 1800, 2700])]
         thumbs = {}
     out["dvd"] = {"titles": titles, "main": 4 if episodes else 1, "episodes": episodes, "thumbs": thumbs,
-                  "thumbs_pending": 0, "menu_languages": ["en"]}
+                  "thumbs_pending": 0, "menu_languages": ["en", "pt"]}
+    out["langs"] = langs.get(disc["id"], {"menu": "", "audio": "", "subtitles": ""})
+    out["default_langs"] = {"menu": "", "audio": "pt", "subtitles": ""}
     return out
+
+
+PEOPLE = {
+    1: {"name": "Ada Lindqvist", "birthday": "1961-03-14", "place_of_birth": "Uppsala, Sweden", "photo": None,
+        "biography": "A director of quiet films about weather and the people who wait for it.",
+        "discs": [{"id": "d00000000001", "role": "", "kind": "director"}, {"id": "d00000000006", "role": "", "kind": "director"}]},
+    2: {"name": "Tomas Reyes", "birthday": "1970-08-02", "place_of_birth": "Valparaíso, Chile", "photo": "/api/cover/d00000000003?v=1",
+        "biography": "An actor of the stage first, then of the screen.",
+        "discs": [{"id": "d00000000001", "role": "The keeper", "kind": "cast"}, {"id": "d00000000003", "role": "Captain Orr", "kind": "cast"},
+                  {"id": "d00000000099", "role": "A disc the account does not see", "kind": "cast"}]},
+    3: {"name": "Mira Okafor", "birthday": None, "place_of_birth": None, "photo": None, "biography": "",
+        "discs": [{"id": "d00000000001", "role": "The visitor", "kind": "cast"}]},
+}
+
+
+def person(pid):
+    p = PEOPLE.get(pid)
+    if not p:
+        return None
+    return dict(p, id=pid, deathday=None, department="Acting", imdb_id=None)
 
 
 def tracks_of(disc):
@@ -355,6 +380,9 @@ class Handler(BaseHTTPRequestHandler):
                 playing = state["disc"]["id"] if state["disc"] else None
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
                                      "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES})
+            elif re.match(r"^/api/person/\d+$", path):
+                p = person(int(path.rsplit("/", 1)[1]))
+                self.send_json(200, p) if p else self.send_json(404, {"error": "no such person", "code": "no_such_person"})
             elif re.match(r"^/api/disc/[^/]+$", path):
                 disc = find(path.rsplit("/", 1)[1])
                 self.send_json(200, detail(disc)) if disc else self.send_json(404, {"error": "no such disc", "code": "no_such_disc"})
@@ -492,6 +520,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True})
             else:
                 self.send_json(404, {"error": "not found"})
+
+
+def do_PUT(self):
+    path = self.path.split("?")[0]
+    body = self.read_json()
+    with lock:
+        if self.refuse_login(path):
+            return
+        match = re.match(r"^/api/disc/([^/]+)/langs$", path)
+        if match and find(match.group(1)):
+            langs[match.group(1)] = {k: str(body.get(k, "")) for k in ("menu", "audio", "subtitles")}
+            log.append({"action": "langs", "value": dict(langs[match.group(1)], id=match.group(1))})
+            self.send_json(200, {"ok": True})
+        else:
+            self.send_json(404, {"error": "not found"})
+
+
+Handler.do_PUT = do_PUT
 
 
 def main():

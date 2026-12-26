@@ -147,6 +147,21 @@
     <div id="dp-sections"></div>
   </div>
 </section>
+<!-- A person's page, from a disc's cast: their photo, facts and biography, and the discs they are in (person.js). -->
+<section id="person" class="screen" hidden>
+  <div id="ps-scroll" data-scroll>
+    <div id="ps-head">
+      <div id="ps-photo"><span id="ps-initials"></span><img id="ps-img" alt="" hidden></div>
+      <div id="ps-main">
+        <h1 id="ps-name"></h1>
+        <div id="ps-facts" class="muted"></div>
+        <p id="ps-bio"></p>
+      </div>
+    </div>
+    <h2 id="ps-in" data-t="ps.inLibrary"></h2>
+    <div id="ps-discs" class="grid"></div>
+  </div>
+</section>
 
 <section id="player" class="screen" hidden>
   <div id="stage"></div>
@@ -184,11 +199,7 @@
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="back10" data-t-label="pl.back10"><svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="fwd10" data-t-label="pl.fwd10"><svg viewBox="0 0 24 24"><path d="M12 5V1l5 5-5 5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="700" font-family="sans-serif">10</text></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="next" id="btn-next" data-t-label="pl.next"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
-      <span class="sep"></span>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="voldown" data-t-label="pl.volDown"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="mute" id="btn-mute" data-t-label="pl.mute"><svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.4 2.4c.1-.2.1-.4.1-.6zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12a9 9 0 0 0-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3L3 4.3 7.7 9H3v6h4l5 5v-6.7l4.3 4.3c-.7.5-1.4.9-2.3 1.2v2.1a9 9 0 0 0 3.7-1.8l2 2L21 19.7l-9-9zM12 4L9.9 6.1 12 8.2z"/></svg></button>
-      <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="volup" data-t-label="pl.volUp"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
-      <span class="grow"></span>
+            <span class="grow"></span>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" data-t-label="pl.return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><span data-t="pl.return"></span></button>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="menu" data-t-label="pl.discMenu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span data-t="pl.discMenu"></span></button>
       <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="audio" data-t-label="pl.audio"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
@@ -204,7 +215,7 @@
   <div id="dialog-box">
     <h2 id="dialog-title"></h2>
     <p id="dialog-text" class="muted"></p>
-    <div id="dialog-buttons" class="row"></div>
+    <div id="dialog-buttons" class="row" data-scroll></div>
   </div>
 </div>
 
@@ -223,6 +234,7 @@
 <script src="js/login.js"></script>
 <script src="js/catalog.js"></script>
 <script src="js/discpage.js"></script>
+<script src="js/person.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>
 </body>

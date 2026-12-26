@@ -56,7 +56,8 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 |---|---|---|
 | Catalog | Move; OK on a tab shows that library, on a disc opens its page | Leave the app |
 | A season open in the grid | Move and open | Close the season (the focus back on its card) |
-| A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra) or marks | Return to the library, the focus on its card |
+| A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra, a CD's track), marks, chooses a language or opens a person | Return to where it was opened from (the library, a person's page) |
+| A person's page | Move along their discs; OK opens one's page | Return to the disc's page it was opened from |
 | Servers | Move and open | Return to the library, or leave the app when no server is open |
 | A server's form, the login | Move, OK to type | Return to the servers |
 | DVD menu, bar closed | Go to the disc's menu | Open the bar |
@@ -74,7 +75,12 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
   tracks, a DVD's episodes, chapters, extras and easter eggs, its people and its technical details. A chapter, an
   episode or an extra plays with `{ "title": n, "chapter": n }`. While chapter stills are being made, the page asks
   again every 3 seconds and they appear as they come. Down past the last row scrolls to what is below it. The play key
-  plays the disc from its page. Leaving a disc (Stop, the back arrow in the bar) returns to its page.
+  plays the disc from its page. Leaving a disc (Stop, the back arrow in the bar) returns to its page. A CD's track
+  opens the CD, then sends `track` once it plays. The menu, audio and subtitle languages are chosen in a list and kept
+  at once (`PUT /api/disc/<id>/langs`); languages show by their names from a table in `i18n.js`, as webOS's engines have
+  no `Intl.DisplayNames`. A person of the cast opens their page (`GET /api/person/<id>`), with the discs of the
+  library they are in.
+- The player has no volume buttons: the TV's remote sets the volume.
 - A DVD starts with the bar closed, so it never covers the disc's own menu. Info opens it, and so do Up or Down during a
   film and Back in a menu. The bar closes by itself after 6 seconds, and then the arrows go to the disc's menu again.
 - **Return** (Back during a film, or the Return button in the bar) asks StreamISO for the Root menu of the part of the

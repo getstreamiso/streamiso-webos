@@ -14,7 +14,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .row > *:last-child { margin-right: 0; }
 
 /* The focus style. Every focusable thing uses it, so the focus always looks the same. */
-.btn, .card, .field, .server, #cd-tracks li, #pop-list button, .tile, .person { outline: none; }
+.btn, .card, .field, .server, #cd-tracks li, #pop-list button, .tile, .person, .track { outline: none; }
 .btn:focus, .field:focus, .field.editing, .server:focus, #pop-list button:focus, #cd-tracks li:focus {
   background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff;
 }
@@ -70,7 +70,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 /* Catalog */
 #catalog-head { position: absolute; left: 0; top: 0; width: 1920px; height: 130px; padding: 28px 70px; display: flex; align-items: center; background: #0c0f13; z-index: 2; }
 /* The library's tabs: the one shown in gold, as on the web page. */
-#catalog-tabs { flex: 1; min-width: 0; display: flex; align-items: center; margin: 0 40px; overflow: hidden; }
+#catalog-tabs { flex: 1; min-width: 0; display: flex; align-items: center; margin: 0 30px; padding: 10px; overflow: hidden; }
 #catalog-tabs .tab { margin-right: 14px; padding: 12px 26px; background: none; color: #a4b0bd; }
 #catalog-tabs .tab.on { color: #ffc83d; box-shadow: inset 0 -4px 0 #ffc83d; border-radius: 12px 12px 4px 4px; }
 #catalog-tabs .tab:focus { background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff; border-radius: 12px; }
@@ -133,9 +133,11 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #dp-facts .dp-age, #dp-facts .dp-kind { padding: 0 12px; border: 2px solid #a4b0bd; border-radius: 7px; font-size: 24px; font-weight: 600; }
 #dp-facts .dp-rating { color: #ffc83d; }
 #dp-facts .dp-seen { color: #75e3a5; }
-#dp-actions { margin: 24px 0 10px; flex-wrap: wrap; }
-#dp-actions .btn { display: flex; align-items: center; margin-bottom: 12px; }
-#dp-actions .btn svg { width: 40px; height: 40px; margin: -4px 10px -4px -6px; fill: currentColor; }
+/* the buttons share the row equally, one height, their words centered */
+#dp-actions { margin: 24px 0 10px; }
+#dp-actions .btn { flex: 1 1 0; min-width: 0; height: 80px; padding: 0 14px; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; line-height: 1.15; text-align: center; white-space: normal; }
+#dp-actions .btn svg { flex: none; width: 36px; height: 36px; margin: 0 8px 0 -4px; fill: currentColor; }
 #dp-actions .btn.primary:not(:focus) { background: #eef2f6; color: #14171b; }
 #dp-actions .btn.toggle.on:not(:focus) { color: #ffc83d; }
 #dp-resume { min-height: 38px; font-size: 26px; }
@@ -149,6 +151,8 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .dp-note { margin: -6px 0 16px; font-size: 24px; }
 /* A row of tiles: wider than the screen, scrolled sideways by the focus (focus.js). */
 .shelf { display: flex; overflow: hidden; margin: -14px -14px 0; padding: 14px; }
+/* the end of a row: room for the last tile's focus ring (the engine scrolls no further than the tiles) */
+.shelf:after { content: ""; flex: none; width: 30px; }
 .tile, .person { flex: none; display: block; padding: 0; margin-right: 26px; color: inherit; font: inherit; text-align: left; background: none; border: 0; }
 .tile { width: 360px; }
 .tile .still { position: relative; display: block; width: 360px; height: 202px; border-radius: 12px; overflow: hidden; background: #1c2229; }
@@ -164,14 +168,34 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .person .face { position: relative; display: block; width: 170px; height: 170px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #252c35; font-size: 52px; font-weight: 600; line-height: 170px; color: #6f7a87; }
 .person .face img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 .person:focus .face { box-shadow: 0 0 0 6px #ffc83d, 0 0 0 10px #fff; }
-.dp-tracks { margin: 0; padding: 0; list-style: none; max-width: 1300px; }
-.dp-tracks li { display: flex; padding: 8px 0; border-bottom: 1px solid #1f262e; font-size: 28px; }
+.dp-tracks { max-width: 1300px; }
+.dp-tracks .track { display: flex; width: 100%; padding: 10px 18px; margin-bottom: 4px; color: inherit; font: inherit; font-size: 28px; text-align: left; background: none; border: 0; border-radius: 10px; }
+.dp-tracks .track:focus { background: #ffc83d; color: #14171b; box-shadow: 0 0 0 4px #fff; }
+.dp-tracks .track:focus .n, .dp-tracks .track:focus .d { color: #14171b; }
 .dp-tracks .n { width: 70px; flex: none; color: #a4b0bd; }
 .dp-tracks .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp-tracks .d { width: 120px; flex: none; text-align: right; color: #a4b0bd; }
 .dp-tech { display: flex; flex-wrap: wrap; margin: 0; font-size: 26px; max-width: 1500px; }
 .dp-tech dt { width: 260px; color: #a4b0bd; margin-bottom: 12px; }
 .dp-tech dd { width: 1200px; margin: 0 0 12px; white-space: pre-line; }
+
+.dp-langs .row { flex-wrap: wrap; }
+.dp-langs .btn { min-width: 340px; margin-bottom: 12px; padding: 12px 28px; text-align: left; }
+.dp-langs .btn .k { display: block; font-size: 22px; color: #a4b0bd; }
+.dp-langs .btn:focus .k { color: #14171b; }
+
+/* A person's page */
+#person { background: #0c0f13; overflow: hidden; }
+#ps-scroll { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; padding: 80px 90px 60px; }
+#ps-head { display: flex; align-items: flex-start; margin-bottom: 40px; }
+#ps-photo { position: relative; flex: none; width: 300px; height: 450px; margin-right: 70px; border-radius: 16px; overflow: hidden; background: #252c35;
+  font-size: 110px; font-weight: 600; line-height: 450px; text-align: center; color: #6f7a87; }
+#ps-photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+#ps-main { flex: 1; min-width: 0; }
+#ps-name { font-size: 64px; }
+#ps-facts { font-size: 28px; }
+#ps-in { margin: 0 0 20px; font-size: 38px; }
+#ps-bio { margin: 24px 0 0; font-size: 27px; line-height: 1.45; max-height: 312px; overflow: hidden; }
 
 /* Player */
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; }
@@ -267,3 +291,8 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #dialog { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 8, .78); z-index: 10; }
 #dialog-box { width: 1120px; padding: 54px 60px; background: #181d23; border-radius: 20px; box-shadow: 0 20px 70px rgba(0, 0, 0, .7); }
 #dialog-text { margin: 0 0 36px; white-space: pre-line; }
+#dialog-text:empty { display: none; }
+#dialog-title + #dialog-text:empty + #dialog-buttons { margin-top: 30px; }
+/* a choice among many: one under the other */
+#dialog-buttons.list { display: block; max-height: 600px; overflow: hidden; padding: 8px; margin: -8px; }
+#dialog-buttons.list .btn { display: block; width: 100%; margin: 0 0 10px; text-align: left; }

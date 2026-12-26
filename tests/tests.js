@@ -405,11 +405,29 @@
         return until(function () { return tiles(".tile").length > 0; }, "the page's sections");
       }).then(function () {
         check("chapters, extras, eggs, people and details", JSON.stringify(heading()) ===
-          '["Chapters","Extras","Easter eggs (experimental)","Technical details","Cast and crew"]', heading());
+          '["Chapters","Extras","Easter eggs (experimental)","Languages","Technical details","Cast and crew"]', heading());
         check("a chapter at the very end is left out", doc().querySelectorAll('#dp-sections [data-key^="ch:"]').length === 5);
         check("the stills made show", doc().querySelectorAll('#dp-sections [data-key^="ch:"] img').length === 2);
         check("a short title is no extra", !key("t:3") && !!key("t:2") && !!key("t:4"));
+        S().focus.focus(key("lang:audio"));
+        return press("enter");
+      }).then(function () {
+        var names = Array.prototype.map.call($("dialog-buttons").children, function (b) { return b.textContent; });
+        check("OK lists the disc's audio languages, the one in use marked", shown("dialog") &&
+          JSON.stringify(names) === '["\u2713 Default (Portuguese)","English","Spanish"]', names);
+        return pressAll(["down", "down", "enter"]);
+      }).then(function () {
+        return sleep(200);
+      }).then(actions).then(function (log) {
+        check("the choice is kept at once", hasAction(log, "langs", { menu: "", audio: "es", subtitles: "", id: DVD_RESUME }), log);
+        check("the page says it, the focus back on it", /Spanish/.test(key("lang:audio").textContent) && active() === key("lang:audio"),
+          key("lang:audio").textContent);
+        S().focus.focus(key("play"));
         check("the sound tracks are listed", /commentary/.test($("dp-sections").textContent));
+        var lang = key("lang:audio");
+        check("the languages to choose, as on the web page", !!key("lang:menu") && !!lang && !!key("lang:subtitles"), lang && lang.textContent);
+        check("languages by their names, not codes", /English · AC-3 5\.1/.test($("dp-sections").textContent) && /Portuguese/.test($("dp-sections").textContent),
+          doc().querySelector(".dp-tech") && doc().querySelector(".dp-tech").textContent);
         check("the director is named so", /Director/.test(key("p:0").textContent) && /The keeper/.test(key("p:1").textContent));
         check("the focus stays on Continue", onPlay());
         return press("down");
@@ -425,10 +443,13 @@
         check("down reaches the easter eggs", active() === key("t:4"), active().getAttribute("data-key"));
         return press("down");
       }).then(function () {
+        check("then the languages", /^lang:/.test(active().getAttribute("data-key")), active().getAttribute("data-key"));
+        return press("down");
+      }).then(function () {
         check("and the people", active().className === "person", active().className);
         var box = $("dp-scroll").getBoundingClientRect(), r = active().getBoundingClientRect();
         check("the page scrolls to show them", $("dp-scroll").scrollTop > 0 && r.bottom <= box.bottom, [r.bottom, box.bottom]);
-        return pressAll(["up", "up", "up", "up"]);
+        return pressAll(["up", "up", "up", "up", "up"]);
       }).then(function () {
         check("up returns to the buttons, the page at its top", $("dp-actions").contains(active()) && $("dp-scroll").scrollTop === 0, $("dp-scroll").scrollTop);
         S().focus.focus(key("ch:3"));
@@ -528,7 +549,7 @@
         return toPage(CD_PLAIN);
       }).then(function () {
         check("a CD's page says Listen", active().textContent === "Listen" && /Listened/.test(key("watched").textContent), active().textContent);
-        return until(function () { return doc().querySelectorAll("#dp-sections .dp-tracks li").length === 5; }, "the tracks");
+        return until(function () { return doc().querySelectorAll("#dp-sections .dp-tracks .track").length === 5; }, "the tracks");
       }).then(function () {
         check("its tracks, with their lengths", /Copper Sky/.test($("dp-sections").textContent) && /2:56/.test($("dp-sections").textContent));
         check("a CD has no people", !/Cast and crew/.test($("dp-sections").textContent));
@@ -539,6 +560,75 @@
         check("the play key plays the disc of the page", hasAction(log, "play", { id: CD_PLAIN, resume: false }), log);
         return until(function () { return !shown("loading"); }, "the CD to start");
       }).then(function () {
+        return press("back");
+      });
+    },
+
+    // A person of the cast opens their page with the discs they are in; a disc there opens its page, and Back
+    // retraces the way. A CD's tracks take the focus, and OK plays from one.
+    function peopleAndTracks() {
+      var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#ps-discs .card"), function (c) { return c.getAttribute("data-id"); }); };
+      return toCatalog().then(function () {
+        return toPage(DVD_RESUME);
+      }).then(function () {
+        return until(function () { return key("p:1"); }, "the people");
+      }).then(function () {
+        S().focus.focus(key("p:1"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "person" && cards().length; }, "the person's page");
+      }).then(function () {
+        check("the person's page names them", $("ps-name").textContent === "Tomas Reyes");
+        check("their birth and birthplace", /Born August 2, 1970/.test($("ps-facts").textContent) && /Valpara/.test($("ps-facts").textContent), $("ps-facts").textContent);
+        check("the discs they are in, not those the account does not see", JSON.stringify(cards()) === JSON.stringify([DVD_RESUME, "d00000000003"]), cards());
+        check("with their role", /Captain Orr/.test(doc().querySelector('#ps-discs [data-id="d00000000003"]').textContent));
+        check("the first disc has the focus", active().getAttribute("data-id") === DVD_RESUME, active().getAttribute("data-id"));
+        return press("right");
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        return until(function () { return onPlay() && pageId() === "d00000000003"; }, "that disc's page");
+      }).then(function () {
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "person" && active().getAttribute("data-id") === "d00000000003"; }, "the person's page again");
+      }).then(function () {
+        check("Back from the disc returns to the person, on that disc", true);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "disc" && active() === key("p:1"); }, "the first disc's page");
+      }).then(function () {
+        check("Back from the person returns to the disc, on that person", pageId() === DVD_RESUME);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".card:focus"); }, "the catalog");
+      }).then(function () {
+        check("and Back from there to the library", cardId() === DVD_RESUME, cardId());
+        return toPage(CD_PLAIN);
+      }).then(function () {
+        return until(function () { return key("tr:1"); }, "the tracks");
+      }).then(function () {
+        return press("down");
+      }).then(function () {
+        check("down from the buttons reaches the first track", active() === key("tr:1"), active().getAttribute("data-key"));
+        return pressAll(["down", "down"]);
+      }).then(function () {
+        check("down moves along the tracks", active() === key("tr:3"), active().getAttribute("data-key"));
+        return clearLog();
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the CD to start");
+      }).then(function () {
+        return until(function () { return $("cd-tracks").children[2].classList.contains("current"); }, "the third track to play", 4000)
+          .then(function () { return true; }, function () { return false; });
+      }).then(function (third) {
+        check("OK on a track plays the CD from it", third);
+        return actions();
+      }).then(function (log) {
+        check("the CD opens from its start, then goes to the track", hasAction(log, "play", { id: CD_PLAIN, resume: false }) && hasAction(log, "track", 2), log);
+        check("the CD's cover carries the media token", /[?&]t=m1(&|$)/.test($("cd-cover").src), $("cd-cover").src);
+        check("no volume buttons: the TV's remote has its own", !doc().querySelector('[data-act="volup"], [data-act="voldown"], [data-act="mute"]'));
         return press("back");
       });
     },
@@ -1373,7 +1463,7 @@
         check("the library speaks Portuguese", titles[0] === "Continuar" && titles[1] === "DVDs" && titles[2] === "CDs de música", titles);
         check("the page's own words too", $("catalog-settings").textContent === "Trocar servidor" && doc().documentElement.lang === "pt-BR",
           $("catalog-settings").textContent);
-        check("and the buttons' names", doc().querySelector('[data-act="mute"]').getAttribute("aria-label") === "Sem som");
+        check("and the buttons' names", doc().querySelector('[data-act="subs"]').getAttribute("aria-label") === "Legendas");
         check("a card's note", /Continuar em 42:15/.test(discCard(DVD_RESUME).textContent), discCard(DVD_RESUME).textContent);
         localStorage.removeItem("streamiso.lang");
       });
