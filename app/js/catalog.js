@@ -249,6 +249,7 @@
     card.tabIndex = -1;
     card.setAttribute("data-focusable", "");
     card.setAttribute("data-id", disc.id);
+    card.setAttribute("data-letter", letterOf(disc.sort_title || disc.title));
 
     var cover = element("span", "cover");
     var img = document.createElement("img");
@@ -276,6 +277,10 @@
   // A season's card: the first disc's cover drawn as a small stack of cases.
   function buildGroup(g, playing) {
     var first = g.discs[0];
+    var lead = g.discs.slice().sort(function (a, b) {
+      var x = (a.sort_title || a.title || "").toLowerCase(), y = (b.sort_title || b.title || "").toLowerCase();
+      return x < y ? -1 : x > y ? 1 : 0;
+    })[0];
     var watched = g.discs.every(function (d) { return d.watched; });
     var resumed = null, open = false;
     g.discs.forEach(function (d) {
@@ -288,6 +293,7 @@
     card.tabIndex = -1;
     card.setAttribute("data-focusable", "");
     card.setAttribute("data-group", g.key);
+    card.setAttribute("data-letter", letterOf(lead.sort_title || lead.title));
     card.setAttribute("aria-expanded", g.key === openKey ? "true" : "false");
 
     var cover = element("span", "cover");
@@ -341,10 +347,10 @@
     list.appendChild(grid);
   }
 
-  function addSection(list, title, items, playing) {
+  function addSection(list, title, items, playing, kind) {
     if (!items.length) return;
     list.appendChild(element("div", "section-title", title));
-    var grid = element("div", "grid");
+    var grid = element("div", kind ? "grid kind" : "grid");
     items.forEach(function (item) {
       if (!item.discs) { grid.appendChild(buildCard(item, playing)); return; }
       grid.appendChild(buildGroup(item, playing));
@@ -359,6 +365,61 @@
       }
     });
     list.appendChild(grid);
+  }
+
+  // ---------------------------------------------------------------- A to Z
+  var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
+  var LETTERS_MIN = 12;  // the fewest cards of the DVDs and CDs that bring the letters
+  var ACCENTS = { "\u00c0": "A", "\u00c1": "A", "\u00c2": "A", "\u00c3": "A", "\u00c4": "A", "\u00c5": "A", "\u00c7": "C",
+    "\u00c8": "E", "\u00c9": "E", "\u00ca": "E", "\u00cb": "E", "\u00cc": "I", "\u00cd": "I", "\u00ce": "I", "\u00cf": "I",
+    "\u00d1": "N", "\u00d2": "O", "\u00d3": "O", "\u00d4": "O", "\u00d5": "O", "\u00d6": "O", "\u00d9": "U", "\u00da": "U",
+    "\u00db": "U", "\u00dc": "U", "\u00dd": "Y" };
+
+  // The letter a title sorts under: its first letter without accents ("\u00c9dith" -> "E"), or "#".
+  function letterOf(title) {
+    var c = String(title || "").replace(/^\s+/, "").charAt(0).toUpperCase();
+    c = ACCENTS[c] || c;
+    return c >= "A" && c <= "Z" ? c : "#";
+  }
+
+  // The letters beside the cards: the ones with a card in the DVDs and CDs can be chosen, the others are dimmed.
+  function renderLetters(list) {
+    var nav = S.$("catalog-letters");
+    nav.innerHTML = "";
+    var cards = list.querySelectorAll(".grid.kind .card[data-letter]:not(.in-group)");
+    nav.hidden = cards.length < LETTERS_MIN;
+    if (nav.hidden) return;
+    var first = {};
+    for (var i = 0; i < cards.length; i++) {
+      var l = cards[i].getAttribute("data-letter");
+      if (!first[l]) first[l] = cards[i];
+    }
+    LETTERS.forEach(function (l) {
+      var b = element("button", first[l] ? "letter" : "letter off", l);
+      b.type = "button";
+      b.tabIndex = -1;
+      b.setAttribute("aria-label", S.t("cat.letter", { l: l }));
+      if (first[l]) {
+        b.setAttribute("data-focusable", "");
+        b.addEventListener("click", function () { jumpTo(l); });
+      }
+      nav.appendChild(b);
+    });
+  }
+
+  // Down from the header goes to the cards, not to the letters right under its last buttons.
+  function downToCards() {
+    var letters = S.$("catalog-letters").querySelectorAll("[data-focusable]");
+    var i;
+    for (i = 0; i < letters.length; i++) letters[i].removeAttribute("data-focusable");
+    S.focus.move("down");
+    for (i = 0; i < letters.length; i++) letters[i].setAttribute("data-focusable", "");
+  }
+
+  // The first card of the DVDs and CDs under a letter gets the focus (and comes into view).
+  function jumpTo(l) {
+    var card = S.$("catalog-list").querySelector(".grid.kind .card" + selector("data-letter", l) + ":not(.in-group)");
+    if (card) S.focus.focus(card);
   }
 
   // Covers load as they come near the screen: a big library would otherwise fetch them all at once.
@@ -442,7 +503,7 @@
       var all = rest.filter(s[1]);
       var visible = all.filter(function (d) { return !seenHidden(d); });
       hidden += all.length - visible.length;
-      addSection(list, s[0], collapse(visible), data.playing);
+      addSection(list, s[0], collapse(visible), data.playing, true);
     });
     if (discs.length && !list.querySelector(".card")) {
       list.appendChild(element("div", "empty", S.t(hidden ? "cat.allPlayed" : "cat.empty")));
@@ -500,6 +561,7 @@
     if (!playlistsTab) tabJustChosen = false;
     S.$("catalog-seen").hidden = playlistsTab;
     if (playlistsTab) {
+      S.$("catalog-letters").hidden = true;
       renderPlaylists(list);
       S.focus.setScope(S.$("catalog"), S.$("catalog-tabs").querySelector(".tab.on"));
       return;
@@ -518,6 +580,7 @@
     if (!data.discs.length && !list.querySelector(".empty")) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
+    renderLetters(list);
     loadCovers(list);
     S.focus.setScope(S.$("catalog"), again || list.querySelector(".card") || S.$("catalog-tabs").querySelector(".tab.on") ||
       S.$("catalog-seen"));
@@ -584,6 +647,7 @@
     },
     seasonOf: seasonOf,
     groupOf: groupOf,
+    letterOf: letterOf,
     // A disc of the library by its id (null when the account does not see it).
     disc: function (id) { return (data ? data.discs : []).filter(function (d) { return d.id === id; })[0] || null; },
     tab: activeTab,
@@ -594,6 +658,7 @@
         if (openKey) closeSeason();
         else S.tv.exit();
       } else if (name === "enter") S.focus.activate();
+      else if (name === "down" && S.$("catalog-head").contains(document.activeElement)) downToCards();
       else if (name === "left" || name === "right" || name === "up" || name === "down") S.focus.move(name);
     }
   };
