@@ -187,10 +187,11 @@
     S.focus.focus(S.$("catalog-tabs").querySelector(selector("data-tab", key)));
   }
 
+  // The discs of a season, as its card lists them: the ones the eye button hides left out.
   function seasonDiscs(key) {
     return tabDiscs().filter(function (d) {
       var s = seasonOf(d);
-      return s && s.key === key;
+      return s && s.key === key && !seenHidden(d);
     }).sort(byDiscNumber);
   }
 
@@ -366,10 +367,10 @@
     check();
   }
 
-  // Hidden by the eye button: a disc already watched / listened to, or a group whose discs all are.
-  function seenHidden(item) {
-    if (showSeen) return false;
-    return item.discs ? item.discs.every(function (d) { return d.watched; }) : !!item.watched;
+  // Hidden by the eye button: a disc already watched / listened to and not in progress, as on the web page. They
+  // are left out before the discs of a season are grouped, so a season's card holds only the others.
+  function seenHidden(d) {
+    return !showSeen && !!d.watched && !d.resume;
   }
 
   // The eye button's words: "watched" for DVDs, "listened" for CDs, "played" for a mix.
@@ -397,7 +398,7 @@
     var discs = tabDiscs();
     var progress = discs.filter(function (d) { return d.resume; });
     var grouped = {};
-    collapse(discs).forEach(function (it) {
+    collapse(discs.filter(function (d) { return !seenHidden(d); })).forEach(function (it) {
       if (it.discs) it.discs.forEach(function (d) { grouped[d.id] = true; });
     });
     var rest = discs.filter(function (d) { return !d.resume || grouped[d.id]; });
@@ -410,10 +411,10 @@
     addSection(list, S.t("cat.nextUp"), discs.filter(function (d) { return next.indexOf(d) !== -1; }), data.playing);
     var hidden = 0;
     [[S.t("cat.dvds"), function (d) { return d.kind !== "cd"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
-      var items = collapse(rest.filter(s[1]));
-      var visible = items.filter(function (it) { return !seenHidden(it); });
-      hidden += items.length - visible.length;
-      addSection(list, s[0], visible, data.playing);
+      var all = rest.filter(s[1]);
+      var visible = all.filter(function (d) { return !seenHidden(d); });
+      hidden += all.length - visible.length;
+      addSection(list, s[0], collapse(visible), data.playing);
     });
     if (discs.length && !list.querySelector(".card")) {
       list.appendChild(element("div", "empty", S.t(hidden ? "cat.allPlayed" : "cat.empty")));
