@@ -40,7 +40,7 @@
     };
   }
 
-  // Plain video (HLS) from the server's /api/stream/hls, played by the TV's own player. For engines whose WebRTC
+  // Plain video (HLS) from the session's POST /api/sessions/<id>/hls, played by the TV's own player. For engines whose WebRTC
   // cannot connect. The picture is a few seconds late, and nothing else changes: commands still go through
   // the API, and the TV's player has no autoplay limits for an installed app.
   function openPlain(url, mount, events) {

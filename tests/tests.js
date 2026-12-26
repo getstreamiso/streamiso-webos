@@ -713,7 +713,7 @@
         check("arrows and OK go to the DVD menu", JSON.stringify(navs) === JSON.stringify(["up", "down", "left", "right", "activate"]), navs);
         check("the bar stays closed for those keys", !shown("bar"));
         // OK left the menu, and the rest of this test needs the menu.
-        return post("/api/sessions/main/command", { action: "menu" });
+        return post("/api/sessions/2/command", { action: "menu" });
       }).then(function () {
         return sleep(1200);
       }).then(clearLog).then(function () {
@@ -770,14 +770,14 @@
       }).then(actions).then(function (log) {
         check("DVD menu button sends menu", hasAction(log, "menu"), log);
         check("the bar closes so arrows work in the menu", !shown("bar"));
-        return post("/api/sessions/main/command", { action: "nav", value: "activate" });  // from the menu into the film
+        return post("/api/sessions/2/command", { action: "nav", value: "activate" });  // from the menu into the film
       }).then(function () {
         return sleep(1500);  // the status says it is a film
       }).then(clearLog).then(function () {
         return press("back");
       }).then(actions).then(function (log) {
         check("in a film, Back is Return", hasAction(log, "return") && !shown("bar"), log);
-        return post("/api/sessions/main/command", { action: "nav", value: "activate" });
+        return post("/api/sessions/2/command", { action: "nav", value: "activate" });
       }).then(function () {
         return sleep(1500);
       }).then(function () {
@@ -906,7 +906,7 @@
         return press("back");
       }).then(actions).then(function (log) {
         check("in the film, Back is Return, not the bar", hasAction(log, "return") && !shown("bar"), log);
-        return post("/api/sessions/main/command", { action: "nav", value: "activate" });  // from that menu into the film again
+        return post("/api/sessions/2/command", { action: "nav", value: "activate" });  // from that menu into the film again
       }).then(function () {
         return sleep(1500);
       }).then(clearLog).then(function () {
@@ -924,7 +924,7 @@
         check("in a short title, Up goes to the disc", hasAction(log, "nav", "up") && !shown("bar"), log);
         return post("/_mock/set", { film_length: 6300 });
       }).then(function () {
-        return post("/api/sessions/main/command", { action: "menu" });
+        return post("/api/sessions/2/command", { action: "menu" });
       }).then(function () {
         return sleep(1200);
       }).then(function () {
@@ -1121,7 +1121,7 @@
       }).then(function () {
         return openDisc(DVD_PLAIN);
       }).then(function () {
-        return post("/api/sessions/main/stop");  // someone closes the disc from another screen
+        return post("/api/sessions/2/stop");  // someone closes the disc from another screen
       }).then(function () {
         return until(function () { return shown("dialog"); }, "nothing playing", 5000);
       }).then(function () {
@@ -1403,6 +1403,25 @@
     },
 
     // The server's one address does not answer (nothing listens on port 9): the app says so, and tries no other.
+    // Every session of the server plays a disc: the app says so, and plays once one is free.
+    function everyPlayerBusy() {
+      return post("/_mock/reset").then(toCatalog).then(function () {
+        return post("/_mock/set", { busy: true });
+      }).then(function () { return toPage(DVD_PLAIN); }).then(function () { return press("enter"); }).then(function () {
+        return until(function () { return $("dialog") && !$("dialog").hidden; }, "the error", 15000);
+      }).then(function () {
+        var text = $("dialog").textContent;
+        check("it says every player is busy", /Every player is busy/.test(text), text);
+        return press("back");
+      }).then(function () {
+        return post("/_mock/set", { busy: false });
+      }).then(function () { return openDisc(DVD_PLAIN); }).then(clearLog).then(function () {
+        return S().api.cmd("toggle");
+      }).then(actions).then(function (log) {
+        check("the commands go to the session the server named", hasAction(log, "toggle"), log);
+      });
+    },
+
     function unreachableServer() {
       return post("/_mock/reset").then(function () {
         return loadApp("http://127.0.0.1:9");
