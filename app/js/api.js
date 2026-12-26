@@ -1,17 +1,14 @@
 // The StreamISO HTTP API, and the servers the app knows. See docs/API.md in the StreamISO repository.
 //
-// A server is { id, name, first, second, choice, token, user }: its id and name from GET /api/info, its address
-// and a second one for the same server (such as its Tailscale address away from home), which of them to use
-// ("auto" tries the first and, if it does not answer, the second), and the login (the token of
-// POST /api/auth/token or Quick Connect, sent as "Authorization: Bearer"). The app talks to one at a time, the
-// current one, which opens by itself the next time.
+// A server is { id, name, address, token, user }: its id and name from GET /api/info, its one address, and the
+// login (the token of POST /api/auth/token or Quick Connect, sent as "Authorization: Bearer"). The app talks to
+// one at a time, the current one, which opens by itself the next time.
 (function (S) {
   "use strict";
 
   var SERVERS_KEY = "streamiso.servers", CURRENT_KEY = "streamiso.current";
-  var CHOICES = ["auto", "first", "second"];
   var TIMEOUT_MS = 10000;
-  // Long enough for a server that is on, short enough not to keep the viewer waiting before the second address.
+  // Long enough for a server that is on, short enough for a glance at whether it answers.
   var PROBE_MS = 4000;
   // The player session the TV plays in. StreamISO has one for now.
   var SESSION = "/api/sessions/main";
@@ -28,19 +25,16 @@
 
   function clean(s) {
     return {
-      id: String(s.id || s.first || ""), name: String(s.name || ""), first: String(s.first || ""), second: String(s.second || ""),
-      choice: CHOICES.indexOf(s.choice) < 0 || (s.choice === "second" && !s.second) ? "auto" : s.choice,
+      id: String(s.id || s.address || ""), name: String(s.name || ""), address: String(s.address || ""),
       token: String(s.token || ""), user: s.user && s.user.name ? { name: String(s.user.name), admin: !!s.user.admin } : null
     };
   }
 
   var servers = [];
   try {
-    servers = (JSON.parse(read(SERVERS_KEY) || "[]") || []).filter(function (s) { return s && s.first; }).map(clean);
+    servers = (JSON.parse(read(SERVERS_KEY) || "[]") || []).filter(function (s) { return s && s.address; }).map(clean);
   } catch (e) { servers = []; }
   var currentId = read(CURRENT_KEY);
-  // Before there were accounts the app kept one address and an API key. Those go: the server wants a login now.
-  ["streamiso.server", "streamiso.server2", "streamiso.key", "streamiso.serverChoice"].forEach(function (k) { write(k, ""); });
 
   var base = "";        // the address of the current server that answered last
   var mediaToken = "";  // for covers, which <img> loads without the login's header (a day long, renewed with the library)
@@ -54,9 +48,7 @@
     write(SERVERS_KEY, servers.length ? JSON.stringify(servers) : "");
     write(CURRENT_KEY, currentId);
   }
-  function startAt(s) {
-    base = !s ? "" : s.choice === "second" && s.second ? s.second : s.first;
-  }
+  function startAt(s) { base = s ? s.address : ""; }
   startAt(current());
 
   // "192.168.0.10" -> "http://192.168.0.10:8080". Returns "" for something that is not an address.
@@ -105,30 +97,6 @@
     });
   }
 
-  // The addresses of a server to try, in order.
-  function candidates(s) {
-    if (s.choice === "first" || !s.second) return [s.first];
-    if (s.choice === "second") return [s.second];
-    return [s.first, s.second];
-  }
-
-  // Calls the first of a server's addresses that answers. An address that answers with an error (a wrong
-  // login) is the right server, so the error is not a reason to try the next. Gives { at, data }.
-  // lastMs: how long the last address may take to answer.
-  function firstAnswer(s, path, token, lastMs) {
-    var list = candidates(s);
-    function attempt(i) {
-      var last = i === list.length - 1;
-      return request(list[i], path, undefined, last ? lastMs || TIMEOUT_MS : PROBE_MS, token).then(function (data) {
-        return { at: list[i], data: data };
-      }, function (err) {
-        if (err.kind === "network" && !last) return attempt(i + 1);
-        err.at = list[i];
-        throw err;
-      });
-    }
-    return attempt(0);
-  }
 
   // The name the server lists this TV by, among the user's devices.
   function deviceName() {
@@ -138,7 +106,6 @@
 
   S.api = {
     normalize: normalize,
-    choices: CHOICES,
     loginEnded: false,
 
     // ---------------------------------------------------------------- the servers
@@ -154,9 +121,8 @@
       saveAll();
     },
     // Adds a server, or changes the one with its id (or, for a server found again by its address, that one).
-    // at: the address that answered, which the app then talks to.
     // dropLogin: the address now leads to another server, so the old login is not its login.
-    save: function (s, at) {
+    save: function (s) {
       var old = find(s.id) || (s.previousId && find(s.previousId));
       var keepLogin = !s.dropLogin;
       s = clean(s);
@@ -167,7 +133,7 @@
         servers.push(s);
       }
       if (old && old.id === currentId) currentId = s.id;
-      if (s.id === currentId) base = at || s.first;
+      if (s.id === currentId) base = s.address;
       saveAll();
       return clean(s);
     },
@@ -178,7 +144,7 @@
       if (currentId === id) { currentId = ""; base = ""; }
       saveAll();
       // Ends the login on the server too, so it leaves the user's devices. Best effort: it may be off.
-      return s.token ? request(s.first, "/api/auth/logout", {}, PROBE_MS, s.token).catch(function () {}) : Promise.resolve();
+      return s.token ? request(s.address, "/api/auth/logout", {}, PROBE_MS, s.token).catch(function () {}) : Promise.resolve();
     },
     // Keeps a login of the current server: the answer of POST /api/auth/token or of Quick Connect.
     keepLogin: function (id, answer) {
@@ -198,7 +164,7 @@
       s.token = "";
       s.user = null;
       saveAll();
-      return request(base || s.first, "/api/auth/logout", {}, PROBE_MS, token).catch(function () {});
+      return request(s.address, "/api/auth/logout", {}, PROBE_MS, token).catch(function () {});
     },
 
     // ---------------------------------------------------------------- before logging in
@@ -209,14 +175,8 @@
         return data;
       });
     },
-    // The same, from the first of a server's addresses that answers: { at, data }. quick: a few seconds
-    // only, for a glance (the servers screen) rather than to connect.
-    probe: function (s, quick) {
-      return firstAnswer(clean(s), "/api/info", "", quick ? PROBE_MS : 0).then(function (r) {
-        if (r.data.product !== "StreamISO") throw new ApiError("http", "Not a StreamISO server", 0, "not_streamiso");
-        return r;
-      });
-    },
+    // The same, of a server. quick: a few seconds only, for a glance (the servers screen) rather than to connect.
+    probe: function (s, quick) { return S.api.info(s.address, quick ? PROBE_MS : 0); },
     login: function (at, name, password) {
       return request(at, "/api/auth/token", { username: name, password: password, device: deviceName() }, TIMEOUT_MS, "");
     },
@@ -226,17 +186,13 @@
     },
 
     // ---------------------------------------------------------------- the library and the player
-    // Reads the library from the current server's first address that answers, which becomes the one the app talks to.
+    // Reads the library of the current server.
     discs: function () {
       var s = current();
       if (!s) return Promise.reject(new ApiError("http", "No server", 0, "no_server"));
-      return firstAnswer(s, "/api/discs").then(function (r) {
-        base = r.at;
-        if (r.data.media_token) mediaToken = r.data.media_token;
-        return r.data;
-      }, function (err) {
-        base = err.at || base;
-        throw err;
+      return request(s.address, "/api/discs").then(function (data) {
+        if (data.media_token) mediaToken = data.media_token;
+        return data;
       });
     },
     coverUrl: function (disc) {

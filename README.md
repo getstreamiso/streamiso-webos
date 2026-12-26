@@ -94,10 +94,8 @@ Open **StreamISO** in the TV's app list. The first screen is **Servers**:
 - **On this network:** the app looks for StreamISO servers on the TV's network (port 8080) and lists them. Press OK on one
   to add it. **Search the network** looks again.
 - **Add a server:** by its address, for example `192.168.0.10:8080` (the port is 8080 if you leave it out), for a server
-  the search does not find (another port, another network). It also takes a **second address** for the same server,
-  such as its Tailscale address (see [Using it away from home](#using-it-away-from-home-tailscale)), and which to
-  **Use**: **Automatic** tries the address first and, if it does not answer within 4 seconds, the second one; or always
-  the address, or always the second address.
+  the search does not find (another port, another network, or its Tailscale address: see
+  [Using it away from home](#using-it-away-from-home-tailscale)). A server has one address.
 
 Then log in to the server, in one of two ways:
 
@@ -107,7 +105,7 @@ Then log in to the server, in one of two ways:
   accounts in). Press OK on a field to type.
 
 The TV remembers the server and the login, and opens that server's library by itself the next time. **Switch server**,
-at the top of the library, goes back to the servers: to open another one, add one, change a server's addresses
+at the top of the library, goes back to the servers: to open another one, add one, change a server's address
 (**Edit**), or **Remove** it (which also logs the TV out of it). Each server shows whether it answers and who is logged
 in there.
 
@@ -136,8 +134,8 @@ on the server, and its Tailscale IP added to `SERVER_IP`).
 LG TVs have no Tailscale app, so a TV can only use it through a device on its own network that does: a router with
 Tailscale (OpenWrt, GL.iNet and some others offer it), or a PC or Raspberry Pi set up as a
 [subnet router](https://tailscale.com/kb/1019/subnets) for that network, with the TV's network sending the
-`100.64.0.0/10` range to it. Then, in the server's **Edit**, keep the home address as the first one, type the server's
-Tailscale address (`100.101.102.103:8080`) as the second one, and leave **Use: Automatic**.
+`100.64.0.0/10` range to it. Then, in the server's **Edit**, type the server's Tailscale address
+(`100.101.102.103:8080`) as its address: it answers at home too, through the same device.
 
 A TV that stays at home does not need any of this: the home address is enough.
 

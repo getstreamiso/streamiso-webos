@@ -76,14 +76,13 @@
   // showSeen: false starts the app as it does at first, with the discs already played hidden. Most tests need
   // them, so they are shown otherwise.
   // extra: more of the app's storage to set, such as the language; extra.server changes the server's entry
-  // (its second address, its token...).
+  // (its token...).
   function loadApp(server, showSeen, extra) {
-    ["streamiso.server", "streamiso.server2", "streamiso.key", "streamiso.serverChoice", "streamiso.lang",
-     "streamiso.servers", "streamiso.current", "streamiso.tab"].forEach(function (k) { localStorage.removeItem(k); });
+    ["streamiso.lang", "streamiso.servers", "streamiso.current", "streamiso.tab"].forEach(function (k) { localStorage.removeItem(k); });
     extra = extra || {};
     if (server !== "") {
-      var entry = { id: "mock-server", name: "Mock server", first: server === undefined ? location.origin : server, second: "",
-        choice: "auto", token: "tok-test", user: { name: "Ana", admin: true } };
+      var entry = { id: "mock-server", name: "Mock server", address: server === undefined ? location.origin : server,
+        token: "tok-test", user: { name: "Ana", admin: true } };
       for (var f in extra.server || {}) entry[f] = extra.server[f];
       localStorage.setItem("streamiso.servers", JSON.stringify([entry]));
       localStorage.setItem("streamiso.current", "mock-server");
@@ -1364,9 +1363,6 @@
         check("OK leaves the field", !S().focus.isLocked() && active().id === "server-field", active().id);
         return press("down");
       }).then(function () {
-        check("down reaches the second address", active().id === "server2-field", active().id);
-        return press("down");
-      }).then(function () {
         check("down reaches Save", active().id === "settings-save", active().id);
         return press("enter");
       }).then(function () {
@@ -1377,7 +1373,7 @@
         return until(function () { return doc().querySelector(".card:focus"); }, "the library at the new address");
       }).then(function () {
         var saved = JSON.parse(localStorage.getItem("streamiso.servers"));
-        check("the same server at another address keeps its login", saved.length === 1 && saved[0].first === "http://127.0.0.1:" + location.port &&
+        check("the same server at another address keeps its login", saved.length === 1 && saved[0].address === "http://127.0.0.1:" + location.port &&
           saved[0].token === "tok-test", saved);
         check("the app talks to it", S().api.server() === "http://127.0.0.1:" + location.port, S().api.server());
       });
@@ -1404,20 +1400,15 @@
       });
     },
 
-    // The first address does not answer (nothing listens on port 9), so the app uses the second one.
-    function secondAddress() {
+    // The server's one address does not answer (nothing listens on port 9): the app says so, and tries no other.
+    function unreachableServer() {
       return post("/_mock/reset").then(function () {
-        return loadApp("http://127.0.0.1:9", undefined, { server: { second: location.origin } });
+        return loadApp("http://127.0.0.1:9");
       }).then(function () {
-        return until(function () { return doc().querySelector(".card:focus"); }, "the catalog from the second address", 15000);
+        return until(function () { return $("dialog") && !$("dialog").hidden; }, "the error", 15000);
       }).then(function () {
-        check("the app talks to the second address", S().api.server() === location.origin, S().api.server());
-        check("covers come from it too", discCard(DVD_PLAIN).querySelector("img").getAttribute("data-src").indexOf(location.origin) === 0);
-        return loadApp("http://127.0.0.1:9", undefined, { server: { second: location.origin, choice: "first" } });
-      }).then(function () {
-        return until(function () { return $("dialog") && !$("dialog").hidden; }, "the error with only the first address", 15000);
-      }).then(function () {
-        check("choosing the first address does not fall back", /Server unreachable/.test($("dialog-title").textContent), $("dialog-title").textContent);
+        check("it says the server does not answer", /Server unreachable/.test($("dialog-title").textContent), $("dialog-title").textContent);
+        check("the app still talks to that address", S().api.server() === "http://127.0.0.1:9", S().api.server());
         return press("back");
       });
     },

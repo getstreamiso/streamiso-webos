@@ -39,7 +39,7 @@
         var id = info.id || at;
         if (me.stopped || me.seen[id]) return;
         me.seen[id] = true;
-        onFound({ id: id, name: info.name || "StreamISO", first: at });
+        onFound({ id: id, name: info.name || "StreamISO", address: at });
       }, function () { /* nothing there */ }).then(function () {
         me.active--;
         if (me.stopped) return;
