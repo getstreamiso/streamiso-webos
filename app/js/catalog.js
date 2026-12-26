@@ -22,7 +22,8 @@
   var FAVORITES = "favorites", PLAYLISTS = "playlists", LIBRARY = "library:";
   var onPlaylist = null;
   var playlistsShown = 0;     // counts the times the Playlists tab was drawn, so an old answer is dropped
-  var tabJustChosen = false;  // the Playlists tab was just chosen: the focus stays on it
+  var tabJustChosen = false;
+  var lastSection = null;    // the title of the row a card was last chosen in  // the Playlists tab was just chosen: the focus stays on it
   var tabKey = "";
   try { tabKey = localStorage.getItem(TAB_KEY) || ""; } catch (e) { /* storage is optional */ }
 
@@ -351,6 +352,9 @@
     if (!items.length) return;
     list.appendChild(element("div", "section-title", title));
     var grid = element("div", kind ? "grid kind" : "grid");
+    grid.setAttribute("data-section", title);
+    // the row a card was chosen in: a disc can be in two (a genre's and the DVDs'), the focus comes back to that one
+    grid.addEventListener("focus", function () { lastSection = title; }, true);
     items.forEach(function (item) {
       if (!item.discs) { grid.appendChild(buildCard(item, playing)); return; }
       grid.appendChild(buildGroup(item, playing));
@@ -365,6 +369,39 @@
       }
     });
     list.appendChild(grid);
+  }
+
+  // ---------------------------------------------------------------- genre rows
+  // As on the web page: with enough DVDs, a row of each of the most common genres (a season or a collection counts
+  // once, by its disc to watch next), the discs not yet watched first, then the best rated; one row of cards.
+  var GENRE_ROWS_FROM = 12, GENRE_ROW_MIN = 5, GENRE_ROWS = 4, GENRE_ROW_MAX = 7;
+  function genreRows(items) {
+    var cards = items.map(function (it) {
+      if (!it.discs) return it;
+      return it.discs.filter(function (d) { return !d.watched; })[0] || it.discs[0];
+    }).filter(function (d) { return d.kind !== "cd"; });
+    if (cards.length < GENRE_ROWS_FROM) return [];
+    var by = {}, keys = [];
+    cards.forEach(function (d) {
+      var seen = {};
+      (d.genres || []).forEach(function (g) {
+        var k = String(g).toLowerCase();
+        if (seen[k]) return;
+        seen[k] = true;
+        if (!by[k]) { by[k] = { genre: g, discs: [] }; keys.push(k); }
+        by[k].discs.push(d);
+      });
+    });
+    return keys.map(function (k) { return by[k]; })
+      .filter(function (r) { return r.discs.length >= GENRE_ROW_MIN; })
+      .sort(function (a, b) { return b.discs.length - a.discs.length || (a.genre < b.genre ? -1 : a.genre > b.genre ? 1 : 0); })
+      .slice(0, GENRE_ROWS)
+      .map(function (r) {
+        var list = r.discs.slice().sort(function (a, b) {
+          return (a.watched ? 1 : 0) - (b.watched ? 1 : 0) || (b.rating || 0) - (a.rating || 0) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
+        });
+        return { genre: r.genre, discs: list.slice(0, GENRE_ROW_MAX) };
+      });
   }
 
   // ---------------------------------------------------------------- A to Z
@@ -498,6 +535,12 @@
     // then the next disc of each series begun, also left in its season's card
     var next = nextUp(discs);
     addSection(list, S.t("cat.nextUp"), discs.filter(function (d) { return next.indexOf(d) !== -1; }), data.playing);
+    // then a row of each of the most common genres, in a library's tab
+    if (activeTab().indexOf(LIBRARY) === 0) {
+      genreRows(collapse(rest.filter(function (d) { return !seenHidden(d); }))).forEach(function (r) {
+        addSection(list, r.genre, r.discs, data.playing);
+      });
+    }
     var hidden = 0;
     [[S.t("cat.dvds"), function (d) { return d.kind !== "cd"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
       var all = rest.filter(s[1]);
@@ -570,7 +613,9 @@
     if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
     var again = null;
     if (lastId) {
-      again = list.querySelector(".in-group" + selector("data-id", lastId)) || list.querySelector(selector("data-id", lastId)) ||
+      var row = lastSection && list.querySelector(".grid" + selector("data-section", lastSection));
+      again = list.querySelector(".in-group" + selector("data-id", lastId)) || (row && row.querySelector(selector("data-id", lastId))) ||
+        list.querySelector(selector("data-id", lastId)) ||
         list.querySelector(selector("data-group", lastId));
       // a disc that is now inside a season's card
       var disc = !again && data.discs.filter(function (d) { return d.id === lastId; })[0];

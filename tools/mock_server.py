@@ -100,6 +100,7 @@ OPEN = ("/api/info", "/api/auth/token", "/api/quickconnect")
 langs = {}  # the DVD languages chosen, by disc
 # what reset() puts back after a test forgets a position or marks a disc
 KEPT = {d["id"]: (d["resume"], d["watched"], d["favorite"]) for d in DISCS}
+GENRES = {d["id"]: list(d["genres"]) for d in DISCS}
 
 
 chat = []  # the session's chat: {id, user, at, text, reaction}
@@ -151,6 +152,7 @@ def reset():
     for d in DISCS:
         d["resume"], d["watched"], d["favorite"] = KEPT[d["id"]]
         d.pop("collection", None)
+        d["genres"] = list(GENRES[d["id"]])
     state.clear()
     langs.clear()
     state.update({"user_lang": "", "disc": None, "resume": False, "opened_at": 0, "started": False, "paused": True, "time": 0.0,
@@ -642,6 +644,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not find("d00000000017"):
                     DISCS.append(dvd(17, "Tales from the Fifth Floor", 2018, ["Comedy"], "The lift inspector arrives.", season=1, disc=3,
                                      libraries=["Everything", "Series"]))
+                self.send_json(200, {"ok": True})
+            elif path == "/_mock/genres":
+                for d in DISCS:
+                    if d["id"] in body.get("ids", []):
+                        d["genres"] = body.get("genres") or []
                 self.send_json(200, {"ok": True})
             elif path == "/_mock/collection":
                 for d in DISCS:
