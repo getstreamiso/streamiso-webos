@@ -10,8 +10,9 @@
   var TIMEOUT_MS = 10000;
   // Long enough for a server that is on, short enough for a glance at whether it answers.
   var PROBE_MS = 4000;
-  // The player session the TV plays in. StreamISO has one for now.
-  var SESSION = "/api/sessions/main";
+  // The routes of the player session the TV plays in: POST /api/play/<disc> names it (the server has a few, a disc
+  // playing in each).
+  var session = "/api/sessions/1";
 
   function read(key) {
     try { return localStorage.getItem(key) || ""; } catch (e) { return ""; /* storage is optional */ }
@@ -222,18 +223,21 @@
         body.title = start.title;
         if (start.chapter) body.chapter = start.chapter;
       }
-      return request(base, SESSION + "/play/" + encodeURIComponent(id), body);
+      return request(base, "/api/play/" + encodeURIComponent(id), body).then(function (data) {
+        if (data && data.session) session = "/api/sessions/" + encodeURIComponent(data.session);
+        return data;
+      });
     },
     // What is open in the session: the stream's address, the disc and, for a CD, its tracks.
-    player: function () { return request(base, SESSION).then(function (data) { return data.player || {}; }); },
-    status: function () { return request(base, SESSION + "/status"); },
-    stop: function () { return request(base, SESSION + "/stop", {}); },
+    player: function () { return request(base, session).then(function (data) { return data.player || {}; }); },
+    status: function () { return request(base, session + "/status"); },
+    stop: function () { return request(base, session + "/stop", {}); },
     // Best effort, for when the app is closing and cannot wait for an answer. An engine without keepalive (webOS
     // before 5) sends it synchronously instead, so the request still leaves before the page goes.
     stopBeacon: function () {
       var s = current();
       if (!s || !base) return;
-      var url = base + SESSION + "/stop", auth = "Bearer " + s.token;
+      var url = base + session + "/stop", auth = "Bearer " + s.token;
       try {
         if (window.Request && "keepalive" in Request.prototype) {
           fetch(url, { method: "POST", keepalive: true, headers: { Authorization: auth } });
@@ -248,12 +252,12 @@
     // Starts the plain video (HLS) for a TV whose WebRTC cannot connect, and gives its full URL. The server
     // answers once it can be played, which takes a few seconds.
     plainVideo: function () {
-      return request(base, SESSION + "/hls", {}, 20000).then(function (data) { return S.api.mediaUrl(data.url); });
+      return request(base, session + "/hls", {}, 20000).then(function (data) { return S.api.mediaUrl(data.url); });
     },
     cmd: function (action, value) {
       var body = { action: action };
       if (value !== undefined) body.value = value;
-      return request(base, SESSION + "/command", body);
+      return request(base, session + "/command", body);
     }
   };
 })(window.Streamiso);

@@ -231,6 +231,7 @@
 
       // The server's errors, by code (docs/API.md in the StreamISO repository)
       "err.nothing_playing": "Nothing is playing",
+      "err.no_free_session": "Every player is busy with another disc: stop one first",
       "err.player_not_ready": "The player is not ready yet",
       "err.unknown_action": "The player does not know this command",
       "err.bad_command": "The player cannot do that",
@@ -471,6 +472,7 @@
       "step.asking the server for the plain video": "pedindo o vídeo simples ao servidor",
 
       "err.nothing_playing": "Nada está tocando",
+      "err.no_free_session": "Todos os players estão ocupados com outro disco: pare um primeiro",
       "err.player_not_ready": "O player ainda não está pronto",
       "err.unknown_action": "O player não conhece este comando",
       "err.bad_command": "O player não consegue fazer isso",

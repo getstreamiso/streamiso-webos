@@ -119,7 +119,7 @@ Until StreamISO 0.7 the player was [Neko](https://github.com/m1k1o/neko), whose 
 the app had a client of its own for Neko's protocol. The current player does not speak that protocol, and the client
 was removed.
 
-The focus stays in the app, which takes it back whenever the stream's page asks for it. DVD menu moves go to `POST /api/sessions/main/command`.
+The focus stays in the app, which takes it back whenever the stream's page asks for it. DVD menu moves go to `POST /api/sessions/<id>/command`, of the session `POST /api/play/<disc>` named.
 
 ## Tested and not tested
 

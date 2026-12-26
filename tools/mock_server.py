@@ -113,7 +113,9 @@ def reset():
                   # a Blu-ray's time stays at 0 for this long after the start, as while its Java program starts
                   "bd_opening": 3.0, "bd_hold_until": 0.0,
                   # Quick Connect: the code an app is showing, and whether someone typed it
-                  "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False})
+                  "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False,
+                  # every session of the player plays a disc: playing answers 409 no_free_session
+                  "busy": False})
     # The apps' logins. "tok-test" is the one the tests start with.
     tokens.clear()
     tokens.add("tok-test")
@@ -399,11 +401,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path.startswith("/api/cover/"):
                 disc = find(path.rsplit("/", 1)[1])
                 self.send_bytes(200, cover_svg(disc).encode(), "image/svg+xml") if disc else self.send_json(404, {"error": "no disc"})
-            elif path == "/api/sessions/main":
+            elif path == "/api/sessions/2":
                 disc = state["disc"]
-                self.send_json(200, {"id": "main", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
+                self.send_json(200, {"id": "2", "disc": {"id": disc["id"], "title": disc["title"], "kind": disc["kind"]} if disc else None,
                                      "opened_by": None, "viewers": [], "player": self.player_info()})
-            elif path == "/api/sessions/main/status":
+            elif path == "/api/sessions/2/status":
                 self.send_json(200, status())
             elif path == "/healthz":
                 self.send_json(200, {"ok": True, "version": "mock"})
@@ -449,7 +451,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if self.refuse_login(path):
                 return
-            match = re.match(r"^/api/sessions/main/play/([^/]+)$", path)
+            match = re.match(r"^/api/play/([^/]+)$", path)
+            if match and state["busy"]:
+                self.send_json(409, {"error": "Every session of the player is playing a disc: stop one first", "code": "no_free_session"})
+                return
             if match:
                 disc = find(match.group(1))
                 if not disc:
@@ -462,7 +467,7 @@ class Handler(BaseHTTPRequestHandler):
                     if key in body:
                         played[key] = body[key]
                 log.append({"action": "play", "value": played})
-                self.send_json(200, {"player_url": "/player", "title": disc["title"], "kind": disc["kind"]})
+                self.send_json(200, {"session": "2", "player_url": "/player?session=2", "title": disc["title"], "kind": disc["kind"]})
             elif re.match(r"^/api/disc/[^/]+/resume/clear$", path):
                 disc = find(path.split("/")[3])
                 if not disc:
@@ -497,14 +502,14 @@ class Handler(BaseHTTPRequestHandler):
                 state.update({"qc_secret": "qc-%d" % int(time.time() * 1000), "qc_authorized": False})
                 log.append({"action": "quick_connect", "value": body.get("device")})
                 self.send_json(200, {"code": "123456", "secret": state["qc_secret"], "expires": int(time.time()) + 300})
-            elif path == "/api/sessions/main/stop":
+            elif path == "/api/sessions/2/stop":
                 state.update({"disc": None, "started": False})
                 log.append({"action": "stop", "value": None})
                 self.send_json(200, {"ok": True})
-            elif path == "/api/sessions/main/hls":
+            elif path == "/api/sessions/2/hls":
                 log.append({"action": "plain_video", "value": None})
                 self.send_json(200, {"url": "/_mock/plain.m3u8"})
-            elif path == "/api/sessions/main/command":
+            elif path == "/api/sessions/2/command":
                 code, answer = command(body.get("action"), body.get("value"))
                 self.send_json(code, answer)
             elif path == "/_mock/quick-connect":
