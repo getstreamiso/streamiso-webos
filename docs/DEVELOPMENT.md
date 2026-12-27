@@ -58,6 +58,7 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 | A season open in the grid | Move and open | Close the season (the focus back on its card) |
 | A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra, a CD's track), marks, chooses a language or opens a person, or a CD's artist, decade, genre or another CD of the artist | Return to where it was opened from (the library, another page) |
 | A person's page | Move along their discs; OK opens one's page | Return to the disc's page it was opened from |
+| A collection's page | Move along its films; OK opens one's page | Return to the library (the focus back on its card) |
 | An artist's, a decade's or a genre's page | OK on Mix or Radio plays it, on a disc opens its page | Return to the CD's page it was opened from |
 | Servers | Move and open | Return to the library, or leave the app when no server is open |
 | A server's form, the login | Move, OK to type | Return to the servers |

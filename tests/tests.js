@@ -1318,26 +1318,51 @@
       });
     },
 
-    // A collection (TMDB's or one named in the editor, as the server says) shows as one card, its films in the
-    // order they came out, which opens them after it as a season's card does.
+    // A collection (TMDB's or one named in the editor, as the server says) shows as a wide card above everything
+    // else, and its films keep their own cards. OK opens its page, the films in the order they came out.
     function collections() {
       var CRANE = "d00000000003", MAP = "d00000000005", key = "collection:tmdb:9";
-      var card = function () { return doc().querySelector('[data-group="' + key + '"]'); };
-      var inGroup = function () { return Array.prototype.map.call(doc().querySelectorAll(".in-group[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
+      var card = function () { return doc().querySelector('.coll[data-group="' + key + '"]'); };
+      var onPage = function () { return S().currentScreen() === "collection"; };
       return post("/_mock/reset").then(function () {
-        return post("/_mock/collection", { ids: [CRANE, MAP], collection: { key: "tmdb:9", name: "Paper Worlds" } });
+        return post("/_mock/collection", { ids: [CRANE, MAP], collection: { key: "tmdb:9", name: "Paper Worlds Collection" } });
       }).then(function () { return loadApp(); }).then(function () {
-        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+        return until(function () { return doc().querySelector(".coll:focus"); }, "the collection's card, focused first");
       }).then(function () {
-        check("one card for the collection", !!card() && !discCard(CRANE) && !discCard(MAP));
-        check("it names the collection and its years", /Paper Worlds/.test(card().textContent) && /2007\u20132011 \u00b7 Collection/.test(card().textContent),
-          card() && card().textContent);
-        S().focus.focus(card());
+        var row = card().parentElement;
+        check("the collections are the first row", $("catalog-list").firstChild.textContent === S().t("cat.collections") && $("catalog-list").children[1] === row);
+        check("the card names the collection, its years and films", card().querySelector(".coll-name").textContent === "Paper Worlds" &&
+          card().querySelector(".coll-sub").textContent === "2007\u20132011 \u00b7 2 films", card().textContent);
+        check("it shows a cover of each film", card().querySelectorAll(".coll-covers img").length === 2);
+        check("its films keep their own cards", !!discCard(CRANE) && !!discCard(MAP));
         return press("enter");
       }).then(function () {
-        return until(function () { return inGroup().length === 2; }, "the collection's films");
+        return until(onPage, "the collection's page");
       }).then(function () {
-        check("its films open after it, oldest first", JSON.stringify(inGroup()) === JSON.stringify([MAP, CRANE]), inGroup());
+        var ids = Array.prototype.map.call($("cp-discs").children, function (c) { return c.getAttribute("data-id"); });
+        check("its page lists its films, oldest first", JSON.stringify(ids) === JSON.stringify([MAP, CRANE]), ids);
+        check("the first film has the focus", doc().activeElement.getAttribute("data-id") === MAP);
+        return press("right").then(function () { return press("enter"); });
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "disc"; }, "the film's page");
+      }).then(function () { return press("back"); }).then(function () {
+        return until(onPage, "the collection's page again");
+      }).then(function () {
+        check("Back from a film returns to it in the collection", doc().activeElement.getAttribute("data-id") === CRANE);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().activeElement === card(); }, "the library, on the collection's card");
+      }).then(function () {
+        // the discs of one film are no collection
+        var d = S().catalog.disc(CRANE), copy = function (disc, k) {
+          return { id: "x" + disc, kind: "dvd", title: "Crane " + disc, year: 2011, disc: disc, collection: { key: k, name: "Crane" } };
+        };
+        check("the discs of one film are not a collection of TMDB's", !!d && S().collection.of([copy(1, "tmdb:1"), copy(2, "tmdb:1")]).length === 0);
+        check("but one named in the editor is", S().collection.of([copy(1, "name:crane"), copy(2, "name:crane")]).length === 1);
+        // two films of the same year, one of them with no disc number
+        var same = [{ id: "y1", kind: "dvd", title: "Two", year: 1987 }, { id: "y2", kind: "dvd", title: "One", year: 1987 },
+          { id: "y3", kind: "dvd", title: "Two", year: 1987, disc: 2 }].map(function (x) { x.collection = { key: "tmdb:2", name: "Same" }; return x; });
+        check("films of the same year without a disc number sort too", S().collection.of(same)[0].discs.map(function (x) { return x.id; }).join() === "y3,y2,y1");
         return post("/_mock/reset");
       });
     },
