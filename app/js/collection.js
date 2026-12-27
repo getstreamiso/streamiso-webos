@@ -114,7 +114,8 @@
     var grid = S.$("cp-discs");
     grid.innerHTML = "";
     c.discs.forEach(function (d) {
-      var under = [d.year ? String(d.year) : "", d.watched ? S.t(d.kind === "cd" ? "cat.listened" : "cat.watched") : ""];
+      var number = [d.season ? "S" + d.season : "", d.disc ? "D" + d.disc : ""].join(" ").trim();
+      var under = [d.year ? String(d.year) : "", number, d.watched ? S.t(d.kind === "cd" ? "cat.listened" : "cat.watched") : ""];
       grid.appendChild(S.person.card(d, under.filter(function (x) { return x; }).join(" \u00b7 "), function () {
         S.discPage.openFrom(d, function () { show(key, back, d.id); });
       }));

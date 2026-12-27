@@ -1359,6 +1359,11 @@
         };
         check("the discs of one film are not a collection of TMDB's", !!d && S().collection.of([copy(1, "tmdb:1"), copy(2, "tmdb:1")]).length === 0);
         check("but one named in the editor is", S().collection.of([copy(1, "name:crane"), copy(2, "name:crane")]).length === 1);
+        // a film and a CD
+        var mixed = S().collection.of([{ id: "m1", kind: "cd", title: "Songs", year: 1988 }, { id: "m2", kind: "dvd", title: "Film", year: 1987 }]
+          .map(function (x) { x.collection = { key: "name:mixed", name: "Mixed" }; return x; }));
+        check("a collection may mix films and CDs", mixed.length === 1 && mixed[0].discs.map(function (x) { return x.id; }).join() === "m2,m1" &&
+          /1987\u20131988 \u00b7 2 discs/.test(S().collection.card(mixed[0], function () {}).textContent));
         // two films of the same year, one of them with no disc number
         var same = [{ id: "y1", kind: "dvd", title: "Two", year: 1987 }, { id: "y2", kind: "dvd", title: "One", year: 1987 },
           { id: "y3", kind: "dvd", title: "Two", year: 1987, disc: 2 }].map(function (x) { x.collection = { key: "tmdb:2", name: "Same" }; return x; });
