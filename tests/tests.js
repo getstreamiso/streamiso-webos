@@ -1527,7 +1527,9 @@
       }).then(function () {
         return until(function () { return S().currentScreen() === "catalog" && card(); }, "the library");
       }).then(function () {
-        check("Back returns to the playlists, on the card", active() === card(), active() && active().className);
+        return eventually(function () { return active() === card(); });  // the list is drawn again once the library answers
+      }).then(function (ok) {
+        check("Back returns to the playlists, on the card", ok, active() && active().className);
         return post("/_mock/set", { no_playlists: true });
       }).then(function () {
         S().focus.focus(doc().querySelector('#catalog-tabs [data-tab="favorites"]'));
@@ -1555,6 +1557,11 @@
       return toCatalog().then(function () { return toPage(CD_PLAIN); }).then(function () {
         return until(function () { return /one night/.test($("dp-synopsis").textContent) && key("tr:1"); }, "the album's story");
       }).then(function () {
+        return until(function () { return shown("dp-blur"); }, "the blurred cover");
+      }).then(function () {
+        // a CSS filter here made each move of the focus slow on a TV
+        check("the cover behind the page is blurred without a filter", win().getComputedStyle($("dp-art")).filter === "none" &&
+          $("dp-blur").getContext("2d").getImageData(150, 60, 1, 1).data[3] === 255);
         check("the album's story names its source", $("dp-source").textContent === "Wikipedia");
         check("the artist's other CDs, not this one", !!key("album:" + MORE) && doc().querySelectorAll("#dp-sections .tile.album").length === 1);
         check("its genre is a button", !!key("genre:0"));

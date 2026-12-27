@@ -16,6 +16,7 @@
   var onPlay = null, onBack = null;
   var trail = [];           // how to go back to the pages before this one (a person's), the last on top
   var album = { id: "", about: "" };  // what Wikipedia says of the CD shown
+  var artUrl = "";          // the picture behind the page
   var marked = {};          // watched / favorite changed on this page: an answer asked for before still says the old
   var POLL_MS = 3000;
   var SCROLL_STEP = 360;
@@ -68,10 +69,40 @@
 
   // ------------------------------------------------------------------ the top of the page
   function drawArt(d) {
-    var art = S.$("dp-art");
+    var art = S.$("dp-art"), blur = S.$("dp-blur");
     var url = d.backdrop ? S.api.mediaUrl(d.backdrop) : S.api.coverUrl(d);
+    if (artUrl === url) return;  // the page is drawn again when its answer comes
+    artUrl = url;
     art.className = d.backdrop ? "" : "blur";
-    art.style.backgroundImage = "url(" + JSON.stringify(url) + ")";
+    art.style.backgroundImage = d.backdrop ? "url(" + JSON.stringify(url) + ")" : "none";
+    blur.hidden = true;
+    if (d.backdrop) return;
+    var img = new Image();
+    img.onload = function () {
+      if (artUrl !== url) return;
+      drawBlurred(blur, img);
+      blur.hidden = false;
+    };
+    img.onerror = function () { if (artUrl === url) artUrl = ""; };
+    img.src = url;
+  }
+
+  // The middle of a picture, darkened and blurred: made tiny and large again by halves and doubles, which smooths it.
+  // The TV stretches the small canvas over the screen, which costs nothing as the page moves.
+  function drawBlurred(canvas, img) {
+    var w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d");
+    var part = Math.min(img.naturalHeight || h, (img.naturalWidth || w) * h / w);
+    ctx.drawImage(img, 0, ((img.naturalHeight || h) - part) / 2, img.naturalWidth || w, part, 0, 0, w, h);
+    var step = document.createElement("canvas");
+    step.width = w;
+    step.height = h;
+    var other = step.getContext("2d");
+    [[1, 2], [2, 4], [4, 8], [8, 16], [16, 8], [8, 4], [4, 2], [2, 1]].forEach(function (s) {
+      other.drawImage(canvas, 0, 0, w / s[0], h / s[0], 0, 0, w / s[1], h / s[1]);
+      ctx.drawImage(step, 0, 0, w / s[1], h / s[1], 0, 0, w / s[1], h / s[1]);
+    });
+    ctx.fillStyle = "rgba(0, 0, 0, .4)";
+    ctx.fillRect(0, 0, w, h);
   }
 
   function drawHero(d) {
