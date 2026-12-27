@@ -112,6 +112,34 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .bar-resume { position: absolute; left: 0; bottom: 0; height: 8px; background: #ffc83d; }
 .empty { padding: 90px 0; font-size: 36px; color: #a4b0bd; }
 
+/* The collections, above the library's other rows: wide cards over a picture of theirs, the covers of the first films
+   at the right, in one row that moves sideways with the focus */
+.coll-row { display: flex; margin: -14px -14px 12px; padding: 14px; overflow: hidden; }
+.coll { position: relative; display: block; flex: none; width: 560px; height: 315px; margin: 0 26px 0 0; padding: 0; overflow: hidden; color: #fff; font: inherit; text-align: left; background: #1c2229; border: 0; border-radius: 16px; }
+.coll:focus { box-shadow: 0 0 0 6px #ffc83d, 0 0 0 10px #fff; }
+.coll-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.coll-bg.dim { opacity: .4; }
+.coll-shade { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(to top, rgba(10, 11, 14, .93) 0%, rgba(10, 11, 14, .5) 42%, rgba(10, 11, 14, 0) 75%); }
+.coll-text { position: absolute; left: 24px; right: 236px; bottom: 20px; }
+.coll-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 34px; font-weight: 700; line-height: 1.15; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.coll-sub { display: block; margin-top: 6px; font-size: 21px; color: #d5dce4; }
+.coll-covers { position: absolute; right: 20px; bottom: 20px; display: flex; align-items: flex-end; }
+.coll-covers img { position: relative; z-index: 3; display: block; width: 94px; height: 141px; object-fit: cover; border-radius: 7px; background: #252c35; box-shadow: 0 5px 18px rgba(0, 0, 0, .65); }
+.coll-covers img.cd { height: 94px; }
+.coll-covers img + img { z-index: 2; margin-left: -38px; }
+.coll-covers img + img + img { z-index: 1; }
+
+/* A collection's page */
+#collection { background: #0c0f13; overflow: hidden; }
+#cp-scroll { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+#cp-art { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-size: cover; background-position: center top; opacity: .5; }
+#cp-art:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+  background: linear-gradient(to right, rgba(12, 15, 19, .9) 0%, rgba(12, 15, 19, .5) 60%, rgba(12, 15, 19, .2) 100%),
+    linear-gradient(to top, #0c0f13 0%, rgba(12, 15, 19, 0) 60%); }
+#cp-main { position: relative; padding: 60px 90px 60px; }
+#cp-name { margin: 0 0 14px; font-size: 72px; line-height: 1.1; }
+#cp-facts { margin-bottom: 44px; font-size: 30px; }
+
 /* A disc's page: the backdrop (or the cover, blurred) fading into the page, the cover and the details over it,
    then the rows of episodes, chapters, extras and people, each moving sideways with the focus. */
 #disc { background: #0c0f13; overflow: hidden; }

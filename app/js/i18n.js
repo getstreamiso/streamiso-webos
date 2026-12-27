@@ -137,7 +137,9 @@
       // A disc's page, and the library's tabs
       "cat.favorites": "Favorites",
       "cat.playlists": "Playlists",
-      "cat.collection": "Collection",
+      "cat.collections": "Collections",
+      "cat.films": "{n} films",
+      "cat.seenOf": "{n} of {total} watched",
       "cat.letter": "Go to {l}",
       "cat.noPlaylists": "No playlists yet. Make them on the web page: Add to playlist on a disc's page.",
       "cat.playlistsFailed": "Could not load the playlists.",
@@ -445,7 +447,9 @@
       // A disc's page, and the library's tabs
       "cat.favorites": "Favoritos",
       "cat.playlists": "Playlists",
-      "cat.collection": "Coleção",
+      "cat.collections": "Coleções",
+      "cat.films": "{n} filmes",
+      "cat.seenOf": "{n} de {total} vistos",
       "cat.letter": "Ir para {l}",
       "cat.noPlaylists": "Nenhuma playlist ainda. Crie pela página web: Adicionar à playlist na página de um disco.",
       "cat.playlistsFailed": "Não foi possível carregar as playlists.",

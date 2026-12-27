@@ -6,7 +6,7 @@
 (function (S) {
   "use strict";
 
-  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "playlist", "music", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "playlist", "music", "collection", "player"];
   var current = null;
   var startedAt = Date.now();
   var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
@@ -33,7 +33,7 @@
 
   function controller() {
     return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage, person: S.person,
-      playlist: S.playlistPage, music: S.music }[current] || S.catalog;
+      playlist: S.playlistPage, music: S.music, collection: S.collection }[current] || S.catalog;
   }
 
   function onKeyDown(e) {
@@ -110,6 +110,7 @@
       open: function (disc) { S.discPage.open(disc); },
       join: function (disc, session) { S.player.join(disc, session); },
       playlist: function (id) { S.playlistPage.open(id); },
+      collection: function (key) { S.collection.open(key, function () { S.catalog.show(); }); },
       servers: function () { S.servers.show(); }
     });
     S.discPage.init({
