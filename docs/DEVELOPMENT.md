@@ -65,7 +65,7 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 | DVD film, bar closed | Up, Down and OK open the bar. Left and Right go to the disc | Return: the menu of what is playing |
 | DVD, bar open | Move between the controls | Close the bar |
 | Blu-ray, bar closed | Go to the disc (its menu, or its pop-up menu over the film) | Open the bar |
-| CD | Move through the tracks and controls | Return to the page it was played from |
+| CD | Up and Down move through the tracks; Left or Right goes to the controls at once, and Up from their progress line to the track playing | Return to the page it was played from |
 | A CD's lyrics | Up and Down scroll words without times, then leave for the controls; OK pauses | Return to the page it was played from |
 
 - The discs of a TV season (`Show S02 D1`, or a season set in StreamISO's editor) form one card, as on StreamISO's web
