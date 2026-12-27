@@ -17,6 +17,7 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API_PORT = int(os.environ.get("MOCK_PORT", "8090"))
@@ -83,6 +84,8 @@ DISCS = [
     cd(2, "Copper and Rain", "Marla Venn", 1999, ["Jazz"], TONES[:5], watched=True),
     cd(3, "Field Recordings for Small Rooms", "Ostinato Club", 2014, ["Ambient"], TONES[2:]),
     cd(4, "Twelve Short Goodbyes", "The Paper Boats", 2008, ["Pop"], TONES + TONES[:4]),
+    # another by the artist of the second, their name written another way
+    cd(5, "Tin Roof Sessions", "MARLA  VENN!", 1994, ["Jazz", "Folk"], TONES[1:4]),
 ]
 
 COLORS = ["#27496d", "#6d2e46", "#2e6d5b", "#6b5b2e", "#3f2e6d", "#6d4a2e"]
@@ -123,6 +126,24 @@ PLAYLIST = {"id": "pl1", "name": "Sunday night", "items": [
     {"disc": "gone0000000", "title": 0, "chapter": 0, "track": 0, "missing": True}]}
 
 
+# A mix's queue: a track of each of two CDs.
+MIX = [{"disc": "c00000000005", "title": 0, "chapter": 0, "track": 2, "kind": "cd"},
+       {"disc": "c00000000002", "title": 0, "chapter": 0, "track": 4, "kind": "cd"}]
+
+ARTIST = {"name": "Marla Venn", "mbid": "m-1", "type": "Person", "area": "Norway", "begin_area": "Bergen", "begin": "1961-04-02", "end": "",
+          "ended": False, "disambiguation": "jazz pianist", "genres": ["Jazz"], "about": "Marla Venn is a pianist.\nShe plays slowly.",
+          "about_url": "https://example.com/venn", "photo": "/api/cover/c00000000002?v=1"}
+# The lyrics by track: timed, only words, an instrumental, none, and the service not answering.
+LYRICS = {1: {"plain": "One\nTwo", "instrumental": False, "synced": [{"t": 0, "text": "The boats are out"}, {"t": 2, "text": ""},
+                                                                  {"t": 4, "text": "The rain is in"}, {"t": 500, "text": "The end"}]},
+          2: {"plain": "\n".join("Line %d of the lanterns" % n for n in range(1, 61)), "instrumental": False, "synced": []},
+          3: {"plain": "", "instrumental": True, "synced": []}}
+
+
+def queue_items():
+    return state.get("mix_items") or PLAYLIST["items"]
+
+
 def playlist_view(full):
     out = {"id": PLAYLIST["id"], "name": PLAYLIST["name"], "count": len(PLAYLIST["items"]),
            "covers": [it["cover"] for it in PLAYLIST["items"] if it.get("cover")]}
@@ -133,7 +154,7 @@ def playlist_view(full):
 
 def open_queue(at):
     """Opens the playlist's item at in the session, as the server does when the playlist plays or moves on."""
-    item = PLAYLIST["items"][at]
+    item = queue_items()[at]
     state.update({"disc": find(item["disc"]), "queue": at, "resume": False, "opened_at": time.time(), "started": False,
                   "paused": True, "time": 0.0, "track": max(item["track"] - 1, 0), "in_menu": item["kind"] != "dvd",
                   "tick": time.time()})
@@ -271,10 +292,12 @@ def status():
     advance()
     out = disc_status(disc)
     if state.get("queue") is not None:
-        playable = [i for i, it in enumerate(PLAYLIST["items"]) if not it.get("missing")]
+        playable = [i for i, it in enumerate(queue_items()) if not it.get("missing")]
         out["disc"] = disc["id"]
         out["playlist"] = {"id": PLAYLIST["id"], "name": PLAYLIST["name"], "index": playable.index(state["queue"]),
                            "pos": state["queue"], "count": len(playable)}
+        if state.get("mix_items"):
+            out["playlist"].update({"id": 0, "name": state["mix_name"], "mix": {"by": "artist", "value": "x", "radio": False}})
     return out
 
 
@@ -314,7 +337,7 @@ def command(action, value):
         return 503, {"error": "VLC is not ready"}
     advance()
     if action in ("playlist_next", "playlist_prev"):
-        playable = [i for i, it in enumerate(PLAYLIST["items"]) if not it.get("missing")]
+        playable = [i for i, it in enumerate(queue_items()) if not it.get("missing")]
         if state.get("queue") is None:
             return 409, {"error": "No playlist is playing", "code": "no_playlist"}
         at = playable.index(state["queue"]) + (1 if action == "playlist_next" else -1)
@@ -470,6 +493,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
                                      "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES,
                                      "because": state.get("because", [])})
+            elif path == "/api/artist":
+                name = unquote((re.search(r"[?&]name=([^&]*)", self.path) or [None, ""])[1])
+                log.append({"action": "artist", "value": name})
+                self.send_json(200, dict(ARTIST, name=name) if "venn" in name.lower() else {"name": name, "mbid": "", "type": "", "area": "",
+                               "begin_area": "", "begin": "", "end": "", "ended": False, "disambiguation": "", "genres": [], "about": "",
+                               "about_url": "", "photo": ""})
+            elif re.match(r"^/api/disc/[^/]+/album$", path):
+                about = "Copper and Rain was recorded in one night." if path.split("/")[3] == "c00000000002" else ""
+                self.send_json(200, {"artists": [], "about": about, "about_url": ""})
+            elif re.match(r"^/api/disc/[^/]+/lyrics/\d+$", path):
+                n = int(path.rsplit("/", 1)[1])
+                log.append({"action": "lyrics", "value": path.split("/")[3] + ":" + str(n)})
+                if n in LYRICS:
+                    self.send_json(200, dict(LYRICS[n], n=n, source="LRCLIB"))
+                elif n == 4:
+                    self.send_json(404, {"error": "No lyrics", "code": "no_lyrics"})
+                else:
+                    self.send_json(502, {"error": "LRCLIB does not answer", "code": "lyrics_unavailable"})
             elif re.match(r"^/api/person/\d+$", path):
                 p = person(int(path.rsplit("/", 1)[1]))
                 self.send_json(200, p) if p else self.send_json(404, {"error": "no such person", "code": "no_such_person"})
@@ -564,7 +605,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 state.update({"disc": disc, "resume": bool(body.get("resume")), "opened_at": time.time(), "started": False,
                               "paused": True, "time": 0.0, "track": 0, "in_menu": True, "tick": time.time(),
-                              "together": bool(body.get("together")), "queue": None})
+                              "together": bool(body.get("together")), "queue": None, "mix_items": None})
                 played = {"id": disc["id"], "resume": bool(body.get("resume"))}
                 for key in ("title", "chapter", "together"):
                     if key in body:
@@ -577,10 +618,20 @@ class Handler(BaseHTTPRequestHandler):
                 if at is None:
                     self.send_json(409, {"error": "Nothing in the playlist can play", "code": "playlist_empty"})
                     return
+                state["mix_items"] = None
                 open_queue(at)
                 log.append({"action": "playlist_play", "value": {"id": PLAYLIST["id"], "from": start}})
                 self.send_json(200, {"session": "2", "player_url": "/player?session=2", "title": state["disc"]["title"],
                                      "kind": state["disc"]["kind"]})
+            elif path == "/api/mix/play":
+                log.append({"action": "mix_play", "value": body})
+                if state.get("empty_mix"):
+                    self.send_json(404, {"error": "No CD of the library has that", "code": "empty_mix"})
+                    return
+                state["mix_items"] = MIX
+                state["mix_name"] = ("Radio: " if body.get("radio") else "Mix: ") + str(body.get("value"))
+                open_queue(0)
+                self.send_json(200, {"session": "2", "player_url": "/player?session=2", "title": state["disc"]["title"], "kind": "cd"})
             elif re.match(r"^/api/disc/[^/]+/resume/clear$", path):
                 disc = find(path.split("/")[3])
                 if not disc:

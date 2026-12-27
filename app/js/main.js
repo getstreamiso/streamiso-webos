@@ -6,7 +6,7 @@
 (function (S) {
   "use strict";
 
-  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "playlist", "player"];
+  var SCREENS = ["servers", "settings", "login", "catalog", "disc", "person", "playlist", "music", "player"];
   var current = null;
   var startedAt = Date.now();
   var SPLASH_MIN_MS = 900, SPLASH_FADE_MS = 400;
@@ -33,7 +33,7 @@
 
   function controller() {
     return { player: S.player, settings: S.settings, servers: S.servers, login: S.login, disc: S.discPage, person: S.person,
-      playlist: S.playlistPage }[current] || S.catalog;
+      playlist: S.playlistPage, music: S.music }[current] || S.catalog;
   }
 
   function onKeyDown(e) {
@@ -89,6 +89,12 @@
     }
   };
 
+  // A page's handler to play a disc: leaving the player returns to that page.
+  var playedFrom = null;
+  function playFrom(page) {
+    return function (disc, resume, start) { playedFrom = page; S.player.open(disc, resume, start); };
+  }
+
   function start() {
     fitWindow();
     S.translatePage();
@@ -107,19 +113,19 @@
       servers: function () { S.servers.show(); }
     });
     S.discPage.init({
-      play: function (disc, resume, start) { S.player.open(disc, resume, start); },
+      play: playFrom(S.discPage),
       back: function () { S.catalog.show(); }
     });
     S.playlistPage.init({
-      play: function (p, from, disc) { S.player.open(disc, false, { playlist: p.id, from: from }); },
+      play: function (p, from, disc) { playFrom(S.playlistPage)(disc, false, { playlist: p.id, from: from }); },
       back: function () { S.catalog.show(); }
     });
-    // Leaving a disc returns to its page, a playlist to the playlist's page.
+    S.music.init({ play: playFrom(S.music) });
+    // Leaving a disc returns to the page it was played from: its own, a playlist's, an artist's.
     // Leaving a session joined from Watching now returns to the library.
-    S.player.init({ exit: function (joined, playlist) {
+    S.player.init({ exit: function (joined) {
       if (joined) S.catalog.show();
-      else if (playlist) S.playlistPage.reopen();
-      else S.discPage.reopen();
+      else playedFrom.reopen();
     } });
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("visibilitychange", function () {

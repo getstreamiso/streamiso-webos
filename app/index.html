@@ -134,6 +134,7 @@
         <div id="dp-resume" class="muted"></div>
         <p id="dp-tagline"></p>
         <p id="dp-synopsis"></p>
+        <div id="dp-source" class="muted"></div>
         <div id="dp-genres" class="muted"></div>
       </div>
     </div>
@@ -172,6 +173,27 @@
   </div>
 </section>
 
+<!-- An artist's, a decade's or a genre's page, from a CD's: its Mix and Radio and its discs (music.js). -->
+<section id="music" class="screen" hidden>
+  <div id="mp-scroll" data-scroll>
+    <div id="mp-head">
+      <div id="mp-photo"><span id="mp-initials"></span><img id="mp-img" alt="" hidden></div>
+      <div id="mp-main">
+        <h1 id="mp-name"></h1>
+        <div id="mp-facts" class="muted"></div>
+        <div id="mp-actions" class="row">
+          <button type="button" id="mp-mix" class="btn primary" tabindex="-1" data-focusable><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2.1H20v-5.5l-2 2z"/></svg><span data-t="mix.play"></span></button>
+          <button type="button" id="mp-radio" class="btn" tabindex="-1" data-focusable><svg viewBox="0 0 24 24"><path d="M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8 6.3 6.3a8 8 0 0 0 0 11.4l1.5-1.5a6 6 0 0 1 0-8.4zm8.4 0a6 6 0 0 1 0 8.4l1.5 1.5a8 8 0 0 0 0-11.4z"/></svg><span data-t="mix.radio"></span></button>
+        </div>
+        <p id="mp-about"></p>
+        <div id="mp-source" class="muted"></div>
+      </div>
+    </div>
+    <h2 id="mp-in"></h2>
+    <div id="mp-discs" class="grid"></div>
+  </div>
+</section>
+
 <section id="player" class="screen" hidden>
   <div id="stage"></div>
   <div id="cd" hidden>
@@ -181,6 +203,7 @@
       <div id="cd-artist" class="muted"></div>
     </div>
     <ol id="cd-tracks" data-scroll></ol>
+    <div id="cd-lyrics" tabindex="-1" data-focusable hidden></div>
   </div>
   <!-- The disc's splash while it opens: its cover, its name and where the opening is. -->
   <div id="loading">
@@ -212,6 +235,7 @@
       <button type="button" class="btn icon queue-only" tabindex="-1" data-focusable data-act="qnext" id="btn-qnext" data-t-label="pl.queueNext"><svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/><path d="M21 15l3 3-3 3z"/></svg></button>
       <button type="button" class="btn icon" tabindex="-1" data-focusable data-act="together" id="btn-together" data-t-label="pl.together"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></svg></button>
             <span class="grow"></span>
+      <button type="button" class="btn labeled cd-only" tabindex="-1" data-focusable data-act="lyrics" id="btn-lyrics"><svg viewBox="0 0 24 24"><path d="M4 5h16v2H4zm0 4h10v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg><span id="btn-lyrics-text"></span></button>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="back" data-t-label="pl.return"><svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg><span data-t="pl.return"></span></button>
       <button type="button" class="btn labeled dvd-only" tabindex="-1" data-focusable data-act="menu" data-t-label="pl.discMenu"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg><span data-t="pl.discMenu"></span></button>
       <button type="button" class="btn icon dvd-only" tabindex="-1" data-focusable data-act="audio" data-t-label="pl.audio"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
@@ -256,6 +280,8 @@
 <script src="js/discpage.js"></script>
 <script src="js/person.js"></script>
 <script src="js/playlist.js"></script>
+<script src="js/music.js"></script>
+<script src="js/lyrics.js"></script>
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/player.js"></script>
 <script src="js/main.js"></script>

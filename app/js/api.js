@@ -8,6 +8,7 @@
 
   var SERVERS_KEY = "streamiso.servers", CURRENT_KEY = "streamiso.current";
   var TIMEOUT_MS = 10000;
+  var LOOKUP_MS = 40000;  // what the server may have to ask another service for
   // Long enough for a server that is on, short enough for a glance at whether it answers.
   var PROBE_MS = 4000;
   // The routes of the player session the TV plays in: POST /api/play/<disc> names it (the server has a few, a disc
@@ -230,6 +231,12 @@
     detail: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id)); },
     // A person's page: { name, biography, birthday, deathday, place_of_birth, photo, discs: [{ id, role, kind }] }.
     person: function (id) { return request(base, "/api/person/" + encodeURIComponent(id)); },
+    // An artist's page, by the name on their CDs (MusicBrainz and Wikipedia): { name, mbid, type, area, begin, end,
+    // about, photo... }; what Wikipedia says of a CD ({ about }); and the lyrics of its track n (from 1): { plain,
+    // synced: [{ t, text }], instrumental, source }. The first time, the server asks those services: it can take a while.
+    artist: function (name) { return request(base, "/api/artist?name=" + encodeURIComponent(name), undefined, LOOKUP_MS); },
+    album: function (id) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/album", undefined, LOOKUP_MS); },
+    lyrics: function (id, n) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/lyrics/" + n, undefined, LOOKUP_MS); },
     // The menu, audio and subtitle languages a DVD opens with, for this account: { menu, audio, subtitles }, each
     // a code, "" for the default, and subtitles may be "off".
     setLangs: function (id, langs) { return request(base, "/api/disc/" + encodeURIComponent(id) + "/langs", langs, TIMEOUT_MS, undefined, "PUT"); },
@@ -254,6 +261,13 @@
     playlist: function (id) { return request(base, "/api/playlists/" + encodeURIComponent(id)); },
     playPlaylist: function (id, from) {
       return request(base, "/api/playlists/" + encodeURIComponent(id) + "/play", { from: from || 0 }).then(function (data) {
+        if (data && data.session) session = "/api/sessions/" + encodeURIComponent(data.session);
+        return data;
+      });
+    },
+    // Plays a mix (shuffled) or a radio of the CDs, as a playlist: { by: "artist", "genre" or "year", value, radio }.
+    playMix: function (mix) {
+      return request(base, "/api/mix/play", mix).then(function (data) {
         if (data && data.session) session = "/api/sessions/" + encodeURIComponent(data.session);
         return data;
       });
