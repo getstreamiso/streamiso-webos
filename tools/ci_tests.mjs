@@ -4,6 +4,9 @@
 //
 //   python tools/mock_server.py &
 //   node tools/ci_tests.mjs /path/to/chrome
+//
+// PART=1/3 runs only a third of the tests: three of them at once, each with its own mock server (in a container),
+// take a third of the time.
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +14,7 @@ import { join } from "node:path";
 
 const chrome = process.argv[2] || process.env.CHROME || "google-chrome";
 const PORT = 9333;
-const URL = "http://localhost:8090/tests/";
+const URL = "http://localhost:8090/tests/" + (process.env.PART ? "?part=" + process.env.PART : "");
 const LIMIT_MS = 10 * 60 * 1000;
 
 const browser = spawn(chrome, [

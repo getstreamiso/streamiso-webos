@@ -15,6 +15,7 @@
   var poll = null;
   var onPlay = null, onBack = null;
   var trail = [];           // how to go back to the pages before this one (a person's), the last on top
+  var album = { id: "", about: "" };  // what Wikipedia says of the CD shown
   var marked = {};          // watched / favorite changed on this page: an answer asked for before still says the old
   var POLL_MS = 3000;
   var SCROLL_STEP = 360;
@@ -96,8 +97,11 @@
     var facts = S.$("dp-facts");
     facts.innerHTML = "";
     var parts = [];
-    if (d.artist) parts.push(d.artist);
-    if (d.year) parts.push(String(d.year));
+    // a CD's artist and year open the artist's page and the decade's
+    if (cd && d.artist) facts.appendChild(musicButton(d.artist, "artist", "artist", d.artist));
+    else if (d.artist) parts.push(d.artist);
+    if (cd && S.music.decadeOf(d.year)) facts.appendChild(musicButton(String(d.year), "year", "year", S.music.decadeOf(d.year)));
+    else if (d.year) parts.push(String(d.year));
     if (given(d.season)) parts.push(S.t("cat.season", { n: d.season }));
     if (given(d.disc)) parts.push(S.t("dp.disc", { n: d.disc }));
     if (cd && d.track_count) parts.push(S.t("cat.tracks", { n: d.track_count }));
@@ -116,8 +120,28 @@
     drawActions(d);
     S.$("dp-resume").textContent = d.resume ? S.t("cat.stoppedAt", { time: S.formatTime(d.resume.time) }) : "";
     S.$("dp-tagline").textContent = d.tagline || "";
-    S.$("dp-synopsis").textContent = d.synopsis || "";
-    S.$("dp-genres").textContent = d.genres && d.genres.length ? d.genres.join(", ") : "";
+    drawSynopsis(d);
+    var genres = S.$("dp-genres");
+    genres.textContent = "";
+    if (cd) (d.genres || []).forEach(function (g, i) { genres.appendChild(musicButton(g, "genre:" + i, "genre", g)); });
+    else genres.textContent = (d.genres || []).join(", ");
+  }
+
+  // A CD without a synopsis of its own shows the start of its Wikipedia article.
+  function drawSynopsis(d) {
+    var about = !d.synopsis && d.kind === "cd" && album.id === d.id ? album.about : "";
+    S.$("dp-synopsis").textContent = d.synopsis || about;
+    S.$("dp-source").textContent = about ? "Wikipedia" : "";
+  }
+
+  // A word of a CD's page that opens a music page (music.js); Back from it returns here, on the word.
+  function musicButton(label, key, by, value) {
+    return button("fact", label, key, function () {
+      var here = disc;
+      stopPolling();
+      opening++;
+      S.music.open(by, value, function () { open(here, key); });
+    });
   }
 
   function drawActions(d) {
@@ -139,6 +163,12 @@
       together.appendChild(svg("M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"));
       together.appendChild(element("span", "", S.t("dp.together")));
       row.appendChild(together);
+    }
+    if (cd && d.artist) {
+      var radio = button("btn", "", "radio", function () { play(d, false, S.music.start("artist", d.artist, true)); });
+      radio.appendChild(svg("M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM7.8 7.8 6.3 6.3a8 8 0 0 0 0 11.4l1.5-1.5a6 6 0 0 1 0-8.4zm8.4 0a6 6 0 0 1 0 8.4l1.5 1.5a8 8 0 0 0 0-11.4z"));
+      radio.appendChild(element("span", "", S.t("mix.radio")));
+      row.appendChild(radio);
     }
     var seen = button("btn toggle" + (d.watched ? " on" : ""), "\u2713 " + S.t(cd ? "cat.listened" : "cat.watched"), "watched", function () {
       toggle("watched", S.api.setWatched);
@@ -394,6 +424,31 @@
     list.appendChild(sec);
   }
 
+  // The artist's other CDs in the library, along a row; Back from one returns here.
+  function drawMoreBy(list, d) {
+    var more = d.artist ? S.music.albumsOf(d.artist, d.id) : [];
+    if (!more.length) return;
+    var sec = section(S.t("dp.moreBy", { name: d.artist }));
+    var row = shelf(sec, "albums");
+    more.forEach(function (x) {
+      var key = "album:" + x.id;
+      var b = button("tile album", undefined, key, function () {
+        var here = disc;
+        S.discPage.openFrom(x, function () { open(here, key); });
+      });
+      var still = element("span", "still");
+      var img = document.createElement("img");
+      img.alt = "";
+      img.src = S.api.coverUrl(x);
+      still.appendChild(img);
+      b.appendChild(still);
+      b.appendChild(element("span", "name", x.title));
+      b.appendChild(element("span", "sub", String(x.year || "")));
+      row.appendChild(b);
+    });
+    list.appendChild(sec);
+  }
+
   // The cast and crew, along a row: the director and creators first, as TMDB lists them.
   function drawPeople(list, people) {
     if (!people || !people.length) return;
@@ -422,8 +477,10 @@
   function drawSections(d) {
     var list = S.$("dp-sections");
     list.innerHTML = "";
-    if (d.kind === "cd") drawTracks(list, d.tracks);
-    else if (d.dvd) drawDVD(list, d.dvd);
+    if (d.kind === "cd") {
+      drawTracks(list, d.tracks);
+      drawMoreBy(list, d);
+    } else if (d.dvd) drawDVD(list, d.dvd);
     drawPeople(list, d.people);
     drawCredits(list, d.credits);
   }
@@ -483,6 +540,14 @@
     });
   }
 
+  function fetchAlbum(d, mine) {
+    if (d.kind !== "cd" || d.synopsis || album.id === d.id) return;
+    S.api.album(d.id).then(function (a) {
+      album = { id: d.id, about: S.music.oneText(a.about) };
+      if (mine === opening) drawSynopsis(disc);
+    }, function () { /* the page does without it */ });
+  }
+
   // again: the key of what had the focus, when coming back to the page.
   function open(d, again) {
     stopPolling();
@@ -494,6 +559,7 @@
     draw(d, false);
     if (again) refocus(again);
     fetchDetail(d.id, opening, true);
+    fetchAlbum(d, opening);
   }
 
   // A person's page, from the cast; Back from it comes back here, the focus on that person.
@@ -565,7 +631,7 @@
       var from = document.activeElement;
       if (S.focus.move(name)) {
         var to = document.activeElement;
-        if (name === "up" && S.$("dp-actions").contains(to)) S.$("dp-scroll").scrollTop = 0;
+        if (name === "up" && (S.$("dp-actions").contains(to) || S.$("dp-facts").contains(to))) S.$("dp-scroll").scrollTop = 0;
         // from the buttons into a row: its first tile in view, as a row is read from its start
         if (name === "down" && S.$("dp-actions").contains(from) && to.parentNode.hasAttribute("data-hscroll")) {
           S.focus.focus(firstInView(to.parentNode) || to);

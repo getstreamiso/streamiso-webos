@@ -220,6 +220,9 @@
   }
 
   function step(direction) {
+    // a mix plays one track of each CD: the next one is the mix's, not the CD's
+    var q = session.status && session.status.playlist;
+    if (q && q.mix) { queueStep(direction); return; }
     osd(S.t(direction > 0 ? "pl.next" : "pl.previous"));
     fire(direction > 0 ? "chapter_next" : "chapter_prev");
   }
@@ -237,6 +240,11 @@
     together: function (button) { openTogether(button); },
     qprev: function () { queueStep(-1); },
     qnext: function () { queueStep(1); },
+    lyrics: function () {
+      S.lyrics.choose(!S.lyrics.wanted());
+      renderLyrics();
+      if (session.status) renderTracks(session.status, true);
+    },
     // the menu of the part that is playing, as the Menu key of a DVD remote: often the one it was started from
     back: function () { closeBar(); sendReturn(); },
     leave: function () { leave(); }
@@ -473,12 +481,30 @@
   }
 
   // ------------------------------------------------------------------ rendering
-  function renderTracks(st) {
+  function renderTracks(st, again) {
     var current = typeof st.track === "number" ? st.track : -1;
-    if (current === session.track) return;
+    if (current === session.track && !again) return;
     session.track = current;
-    var items = S$("cd-tracks").children;
+    var list = S$("cd-tracks"), items = list.children;
     for (var i = 0; i < items.length; i++) items[i].classList.toggle("current", i === current);
+    // the track playing in sight, unless the viewer is looking through the list
+    var el = items[current];
+    if (el && !list.contains(document.activeElement)) list.scrollTop = el.offsetTop - list.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
+  }
+
+  // A CD's lyrics in the place of its tracks, or its tracks, as chosen on this TV.
+  function renderLyrics() {
+    var on = S.lyrics.wanted(), st = session.status;
+    var label = S.t(on ? "pl.tracksView" : "pl.lyrics");
+    S$("btn-lyrics-text").textContent = label;
+    S$("btn-lyrics").setAttribute("aria-label", label);
+    S$("cd-tracks").hidden = on;
+    S$("cd-lyrics").hidden = !on;
+    if (!on) S.lyrics.hide();
+    else if (st && typeof st.track === "number") {
+      var disc = st.disc || (session.info && session.info.id);
+      S.lyrics.update(disc, st.track + 1, session.scrub ? session.scrub.target : st.time || 0, st.state === "playing");
+    }
   }
 
   // Only changes text and classes: replacing a button here would drop the focus.
@@ -502,6 +528,7 @@
     if (session.kind === "cd") {
       if (typeof st.track === "number") extra = st.tracks ? S.t("pl.trackOf", { n: st.track + 1, total: st.tracks }) : S.t("pl.track", { n: st.track + 1 });
       renderTracks(st);
+      renderLyrics();
     } else if (st.title === 0 || !length) {
       extra = S.t("pl.dvdMenu");
     } else if (typeof st.chapter === "number") {
@@ -585,6 +612,7 @@
     S$("cd-title").textContent = info.title || "";
     S$("cd-artist").textContent = info.artist || "";
     var list = S$("cd-tracks");
+    var inList = list.contains(document.activeElement);
     list.innerHTML = "";
     (info.tracks || []).forEach(function (t, i) {
       var li = document.createElement("li");
@@ -604,6 +632,10 @@
     });
     S$("cd").hidden = false;
     S$("bar").hidden = false;
+    renderLyrics();
+    // another CD of a mix or a playlist: the focus stays in the list, on the track playing
+    var at = session.status && list.children[session.status.track];
+    if (inList && at) S.focus.focus(at);
   }
 
 
@@ -689,7 +721,7 @@
     if (session.kind === "cd") {
       var items = S$("cd-tracks").children;
       var at = session.status && typeof session.status.track === "number" ? session.status.track : 0;
-      S.focus.setScope(S$("player"), items[at] || S$("btn-toggle"));
+      S.focus.setScope(S$("player"), (!S.lyrics.wanted() && items[at]) || S$("btn-toggle"));
     }
     // A DVD starts with the bar closed: many discs open on a menu, and the bar would cover its buttons.
   }
@@ -886,6 +918,7 @@
     clearTimeout(session.scrubTimer);
     if (session.stream) session.stream.close();
     session = null;
+    S.lyrics.close();
     S.tv.keepScreenOn(false);
     S$("stage").innerHTML = "";
     S$("bar").hidden = true;
@@ -906,10 +939,9 @@
   function leave() {
     if (S.dialog.isOpen()) S.dialog.close();
     var joined = !!(session && session.joined);
-    var playlist = !!(session && session.playlist);
     if (!joined) S.api.stop().catch(function () { /* the library shows if the server is gone */ });
     teardown();
-    onExit(joined, playlist);
+    onExit(joined);
   }
 
   // --------------------------------------------------------------------- the API
@@ -925,7 +957,8 @@
     },
     isOpen: function () { return !!session; },
     // start: { title, chapter } opens a DVD at one of its titles or chapters instead; { track } a CD at a track;
-    // { together: true } with watching together on.
+    // { together: true } with watching together on; { mix, name } a mix or a radio of the CDs (S.music.start), from
+    // a disc of it.
     open: function (disc, resume, start) { begin(disc, resume, start, null); },
     // Joins a session someone else opened (Watching now): it plays on as it is, and leaving does not stop it.
     join: function (disc, id) { begin(disc, false, null, id); },
@@ -951,18 +984,19 @@
       audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, panel: false
     };
     document.body.classList.toggle("cd-mode", session.kind === "cd");
-    fillSplash(disc);
+    fillSplash(disc, start && start.mix ? { name: start.name } : null);
     showLoading("");
     S.focus.setScope(S$("sink"));
     S.tv.keepScreenOn(true);
     var current = session;
-    session.playlist = start && start.playlist ? start.playlist : null;
     var opening = joinId ? (S.api.join(joinId), S.api.player())
-      : session.playlist ? S.api.playPlaylist(start.playlist, start.from).then(S.api.player)
+      : start && start.mix ? S.api.playMix(start.mix).then(S.api.player)
+      : start && start.playlist ? S.api.playPlaylist(start.playlist, start.from).then(S.api.player)
       : S.api.play(disc.id, resume, start).then(S.api.player);
     opening.then(function (info) {
       if (current !== session) return;
       if (!info.id) { failure(S.t("pl.nothingPlaying"), S.t("pl.notOpened"), reopen); return; }
+      if (start && start.mix) current.disc = S.catalog.disc(info.id) || current.disc;  // the mix chose it
       startStream(info);
     }, function (err) {
       if (current !== session) return;
@@ -988,6 +1022,8 @@
     var onProgress = document.activeElement === S$("progress");
     if (session.kind === "cd") {
       if (name === "back") leave();
+      else if (document.activeElement === S$("cd-lyrics") && name === "enter") toggle();
+      else if (document.activeElement === S$("cd-lyrics") && (name === "up" || name === "down") && S.lyrics.scroll(name)) return;
       else if (name === "enter") S.focus.activate();
       else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
       else if (ARROWS[name]) S.focus.move(name);

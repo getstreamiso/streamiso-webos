@@ -715,6 +715,8 @@
     letterOf: letterOf,
     // A disc of the library by its id (null when the account does not see it).
     disc: function (id) { return (data ? data.discs : []).filter(function (d) { return d.id === id; })[0] || null; },
+    // Every disc of the library, as last read.
+    discs: function () { return data ? data.discs : []; },
     tab: activeTab,
     isSeasonOpen: function () { return !!openKey; },
     showsSeen: function () { return showSeen; },

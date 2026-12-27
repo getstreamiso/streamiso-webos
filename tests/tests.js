@@ -78,7 +78,7 @@
   // extra: more of the app's storage to set, such as the language; extra.server changes the server's entry
   // (its token...).
   function loadApp(server, showSeen, extra) {
-    ["streamiso.lang", "streamiso.servers", "streamiso.current", "streamiso.tab"].forEach(function (k) { localStorage.removeItem(k); });
+    ["streamiso.lang", "streamiso.servers", "streamiso.current", "streamiso.tab", "streamiso.lyrics"].forEach(function (k) { localStorage.removeItem(k); });
     extra = extra || {};
     if (server !== "") {
       var entry = { id: "mock-server", name: "Mock server", address: server === undefined ? location.origin : server,
@@ -650,7 +650,10 @@
       }).then(function () {
         return press("down");
       }).then(function () {
-        check("down from the buttons reaches the first track", active() === key("tr:1"), active().getAttribute("data-key"));
+        check("down from the buttons reaches the genres", active() === key("genre:0"), active().getAttribute("data-key"));
+        return press("down");
+      }).then(function () {
+        check("and then the first track", active() === key("tr:1"), active().getAttribute("data-key"));
         return pressAll(["down", "down"]);
       }).then(function () {
         check("down moves along the tracks", active() === key("tr:3"), active().getAttribute("data-key"));
@@ -1541,6 +1544,176 @@
       });
     },
 
+    // A CD's page leads to its artist, decade and genre; each plays a mix or a radio, and Back retraces the way.
+    function musicPages() {
+      var MORE = "c00000000005";
+      var albums = function () { return Array.prototype.map.call(doc().querySelectorAll("#mp-discs .card"), function (c) { return c.getAttribute("data-id"); }); };
+      var onMusic = function () { return S().currentScreen() === "music"; };
+      check("an artist's name is compared by its letters", S().music.artistKey(" AC/DC  Ao-Vivo! ") === "ac dc ao vivo" &&
+        S().music.artistKey("Chit\u00e3ozinho & Xoror\u00f3") === "chit\u00e3ozinho xoror\u00f3" && S().music.artistKey("\u041a\u0438\u043d\u043e") === "\u043a\u0438\u043d\u043e");
+      check("a decade from a year", S().music.decadeOf("1997") === "1990s" && S().music.decadeOf(2003) === "2000s" && S().music.decadeOf("") === "");
+      return toCatalog().then(function () { return toPage(CD_PLAIN); }).then(function () {
+        return until(function () { return /one night/.test($("dp-synopsis").textContent) && key("tr:1"); }, "the album's story");
+      }).then(function () {
+        check("the album's story names its source", $("dp-source").textContent === "Wikipedia");
+        check("the artist's other CDs, not this one", !!key("album:" + MORE) && doc().querySelectorAll("#dp-sections .tile.album").length === 1);
+        check("its genre is a button", !!key("genre:0"));
+        return pressAll(["up", "left"]);
+      }).then(function () {
+        check("Up from the buttons reaches the year and, left of it, the artist", active() === key("artist"), active().textContent);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return onMusic() && /jazz pianist/.test($("mp-facts").textContent); }, "the artist's page");
+      }).then(function () {
+        var facts = $("mp-facts").textContent;
+        check("the artist's page names them", $("mp-name").textContent === "Marla Venn");
+        check("their facts", /Solo artist/.test(facts) && /Born April 2, 1961, Bergen/.test(facts) && /From Norway/.test(facts), facts);
+        check("their story and where it is from", /She plays slowly/.test($("mp-about").textContent) && $("mp-source").textContent === "MusicBrainz \u00b7 Wikipedia");
+        check("their albums, the oldest first", JSON.stringify(albums()) === JSON.stringify([MORE, CD_PLAIN]), albums());
+        check("Mix has the focus", active() === $("mp-mix"), active().id);
+        return clearLog();
+      }).then(function () { return press("enter"); }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the mix to start");
+      }).then(actions).then(function (log) {
+        check("Mix plays the artist's mix", hasAction(log, "mix_play", { by: "artist", value: "Marla Venn", radio: false }), log);
+        return until(function () { return $("bar").classList.contains("queue-on"); }, "the bar to know the mix");
+      }).then(function () {
+        check("the bar names the mix", /Mix: Marla Venn \u00b7 1 of 2/.test($("bar-extra").textContent), $("bar-extra").textContent);
+        check("the CD of its first track shows", /Tin Roof/.test($("cd-title").textContent), $("cd-title").textContent);
+        return eventually(function () { return active() === $("cd-tracks").children[1]; });
+      }).then(function (ok) {
+        check("the focus is on the track playing", ok, active().textContent);
+        return press("next");
+      }).then(actions).then(function (log) {
+        check("Next is the mix's next, not the CD's", hasAction(log, "playlist_next") && !hasAction(log, "chapter_next"), log);
+        return until(function () { return /Copper/.test($("cd-title").textContent); }, "the next CD");
+      }).then(function () {
+        return eventually(function () { return active() === $("cd-tracks").children[3]; }, 3000);
+      }).then(function (ok) {
+        check("the focus follows to the track of the next CD", ok, active().textContent);
+        return press("back");
+      }).then(function () {
+        return until(function () { return onMusic() && active() === $("mp-mix"); }, "the artist's page again");
+      }).then(function () {
+        check("leaving a mix returns to its page, on the button", true);
+        return press("down");
+      }).then(function () {
+        check("Down reaches the albums", active().getAttribute("data-id") === MORE, active().id);
+        return press("enter");
+      }).then(function () {
+        return until(function () { return onPlay() && pageId() === MORE; }, "that album's page");
+      }).then(function () { return press("back"); }).then(function () {
+        check("Back returns to the artist, on that album", onMusic() && active().getAttribute("data-id") === MORE);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "disc" && active() === key("artist"); }, "the first CD's page");
+      }).then(function () { return press("right"); }).then(function () {
+        check("Right of the artist is the year", active() === key("year"), active().textContent);
+        return press("enter");
+      }).then(function () {
+        check("the year opens its decade", onMusic() && $("mp-name").textContent === "The 1990s" && !shown("mp-photo"), $("mp-name").textContent);
+        check("with the decade's CDs", JSON.stringify(albums()) === JSON.stringify([MORE, CD_PLAIN]), albums());
+        return press("right");
+      }).then(clearLog).then(function () { return press("enter"); }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the radio to start");
+      }).then(actions).then(function (log) {
+        check("Radio plays the decade's radio", hasAction(log, "mix_play", { by: "year", value: "1990s", radio: true }), log);
+        return press("back");
+      }).then(function () {
+        return until(function () { return onMusic() && active() === $("mp-radio"); }, "the decade's page again");
+      }).then(function () { return press("back"); }).then(function () {
+        return until(function () { return active() === key("year"); }, "the CD's page, on the year");
+      }).then(function () {
+        S().focus.focus(key("genre:0"));
+        return press("enter");
+      }).then(function () {
+        check("a genre opens its page", onMusic() && $("mp-name").textContent === "Jazz" && albums().length === 2, albums());
+        return press("back");
+      }).then(function () {
+        S().focus.focus(key("album:" + MORE));
+        return press("enter");
+      }).then(function () {
+        check("another CD of the artist opens its page", pageId() === MORE);
+        return press("back");
+      }).then(function () {
+        check("and Back returns to the first, on that CD", pageId() === CD_PLAIN && active() === key("album:" + MORE));
+        S().focus.focus(key("radio"));
+        return clearLog();
+      }).then(function () { return press("enter"); }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "the artist's radio");
+      }).then(actions).then(function (log) {
+        check("Radio on the CD's page plays its artist's", hasAction(log, "mix_play", { by: "artist", value: "Marla Venn", radio: true }), log);
+        return press("back");
+      }).then(function () { return backOnPage(); }).then(function () {
+        check("and leaving returns to the CD's page", pageId() === CD_PLAIN);
+        return post("/_mock/set", { empty_mix: true });
+      }).then(function () {
+        S().focus.focus(key("radio"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return shown("dialog"); }, "the mix's error");
+      }).then(function () {
+        check("a mix of nothing says so", /No CD of the library/.test($("dialog-text").textContent), $("dialog-text").textContent);
+        return post("/_mock/reset");
+      });
+    },
+
+    // The lyrics take the place of the tracks: the timed line lights up as the track plays, plain words scroll.
+    function lyrics() {
+      var now = function () { var el = doc().querySelector("#cd-lyrics .now"); return el && el.textContent; };
+      var words = function (re) { return function () { return re.test($("cd-lyrics").textContent); }; };
+      var track = function (n) { return S().api.cmd("track", n - 1); };
+      var at = S().lyrics.lineAt, lines = [{ t: 1 }, { t: 5 }, { t: 9 }];
+      check("the line of a time", at(lines, 0) === -1 && at(lines, 1) === 0 && at(lines, 8.9) === 1 && at(lines, 99) === 2 && at([], 3) === -1);
+      return toCatalog().then(function () { return openDisc(CD_PLAIN); }).then(clearLog).then(function () {
+        check("a CD opens on its tracks", shown("cd-tracks") && !shown("cd-lyrics") && $("btn-lyrics").textContent === "Lyrics", $("btn-lyrics").textContent);
+        S().focus.focus($("btn-lyrics"));
+        return press("enter");
+      }).then(function () {
+        return until(now, "the first line");
+      }).then(actions).then(function (log) {
+        check("Lyrics asks for the track's", hasAction(log, "lyrics", CD_PLAIN + ":1"), log);
+        check("the lyrics take the tracks' place", shown("cd-lyrics") && !shown("cd-tracks") && $("btn-lyrics").textContent === "Tracks");
+        check("the focus stays on the button", active() === $("btn-lyrics"));
+        check("and say where they are from", /Lyrics: LRCLIB/.test($("cd-lyrics").textContent));
+        return until(function () { return now() === "The rain is in"; }, "the line sung next", 9000);
+      }).then(function () {
+        check("the line lights up as it is sung", doc().querySelectorAll("#cd-lyrics .past").length === 2);
+        return track(2);
+      }).then(function () {
+        return until(words(/Line 60 of/), "the words of the next track");
+      }).then(function () {
+        check("words without times light no line", !now());
+        S().focus.focus($("cd-lyrics"));
+        return press("down");
+      }).then(function () {
+        check("Down scrolls them", $("cd-lyrics").scrollTop > 0 && active() === $("cd-lyrics"), $("cd-lyrics").scrollTop);
+        return pressAll(["down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down", "down"]);
+      }).then(function () {
+        check("and, at their end, leaves for the controls", active() !== $("cd-lyrics") && $("bar").contains(active()), active().id);
+        return track(3);
+      }).then(function () {
+        return until(words(/^Instrumental$/), "the instrumental");
+      }).then(function () { return track(4); }).then(function () {
+        return until(words(/No lyrics found/), "a track without lyrics");
+      }).then(function () { return track(5); }).then(function () {
+        return until(words(/does not answer/), "the service down");
+      }).then(function () {
+        check("each track says what there is", true);
+        return press("back");
+      }).then(function () { return backOnPage(); }).then(function () {
+        return openDisc(CD_PLAIN);
+      }).then(function () {
+        check("the choice is kept for the next CD", shown("cd-lyrics") && active() === $("btn-toggle"), active().id);
+        S().focus.focus($("btn-lyrics"));
+        return press("enter");
+      }).then(function () {
+        check("Tracks brings them back", shown("cd-tracks") && !shown("cd-lyrics"));
+        localStorage.removeItem("streamiso.lyrics");
+        return press("back");
+      }).then(function () { return backOnPage(); });
+    },
+
     // The first time there is no server: the servers screen searches the network, and a server found there
     // logs the TV in with a Quick Connect code someone types on their phone.
     function firstRun() {
@@ -1788,7 +1961,8 @@
     // starting the disc; the chat and the reactions show over the picture, a color key sends one, a command the TV
     // may not give says why, and leaving does not stop the disc.
     function watchingTogether() {
-      return post("/_mock/reset").then(function () {
+      // the library first: a disc the test before left open would stop, as its page goes, the one opened here
+      return toCatalog().then(function () {
         return post("/_mock/watching", { id: "d00000000014" });
       }).then(function () { return loadApp(); }).then(function () {
         return until(function () { return doc().querySelector('[data-session="2"]'); }, "Watching now");
@@ -1950,6 +2124,10 @@
       });
     }
   ];
+
+  // ?part=1/3: the first of three parts of the tests (tools/ci_tests.mjs). Each test starts the app again.
+  var part = /[?&]part=(\d+)\/(\d+)/.exec(location.search);
+  if (part) tests = tests.filter(function (t, i) { return i % Number(part[2]) === Number(part[1]) - 1; });
 
   function finish() {
     print(failed.length ? "bad" : "ok", "DONE passed=" + passed + " failed=" + failed.length + (failed.length ? " :: " + failed.join(" | ") : ""));

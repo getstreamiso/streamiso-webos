@@ -113,7 +113,11 @@ The library works as StreamISO's web page does: a tab for your favorites and one
 and OK on a disc opens its page, with its backdrop, details (with the IMDb, Rotten Tomatoes and Metacritic ratings when the server has an OMDb key), **Play** (or **Continue** and **Start over**), **Watched**
 and **Favorite**, and below them the episodes, chapters (with their stills), extras, tracks, the menu, audio and
 subtitle languages, cast and technical details. OK on a chapter, an episode, an extra or a CD's track plays from there,
-and on a person opens their page with the discs they are in. Back returns to the library, and leaving a disc returns to
+and on a person opens their page with the discs they are in. On a CD, OK on the artist, the year or a genre opens that
+page: the artist's picture and story (from MusicBrainz and Wikipedia) and their albums, the CDs of the decade, or the
+discs of the genre. **Mix** there plays their tracks shuffled, and **Radio** goes on to CDs alike in genre and years.
+While a CD plays, **Lyrics** shows the words of the track (from LRCLIB) in the place of the tracks, the line being sung
+lit when they are timed. Back returns to the library, and leaving a disc returns to
 its page.
 
 While a disc opens, the TV shows its cover, its name and where the opening is: **Opening the disc**, then

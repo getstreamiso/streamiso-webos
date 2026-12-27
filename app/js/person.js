@@ -120,6 +120,10 @@
 
   S.person = {
     open: function (id, back) { show(id, back); },
+    // for the music pages, which look the same
+    card: card,
+    dateText: dateText,
+    initials: initials,
     handleKey: function (name) {
       if (name === "back") leave();
       else if (name === "enter") S.focus.activate();

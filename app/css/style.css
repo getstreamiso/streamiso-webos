@@ -152,7 +152,11 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #dp-tagline { margin: 14px 0 8px; font-size: 30px; font-style: italic; color: #c8d1db; }
 #dp-tagline:empty, #dp-synopsis:empty { display: none; }
 #dp-synopsis { margin: 10px 0 14px; max-width: 1200px; font-size: 28px; line-height: 1.45; max-height: 286px; overflow: hidden; }
+#dp-source { margin: -8px 0 12px; font-size: 22px; }
 #dp-genres { font-size: 26px; }
+/* the words of a CD's page that open an artist's, a decade's or a genre's */
+.fact { padding: 2px 14px; margin: 0 14px 10px -14px; color: inherit; font: inherit; background: none; border: 0; border-radius: 8px; outline: none; text-decoration: underline; }
+.fact:focus { color: #14171b; background: #ffc83d; text-decoration: none; }
 #dp-sections { position: relative; padding-bottom: 80px; }
 .dp-section { margin: 0 0 40px; }
 .dp-section h2 { margin: 0 0 16px; font-size: 38px; }
@@ -175,6 +179,8 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .tile .sub, .person .sub { display: block; font-size: 22px; color: #a4b0bd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile:focus .still { box-shadow: 0 0 0 6px #ffc83d, 0 0 0 10px #fff; }
 .tile:focus .name, .person:focus .name { color: #ffc83d; }
+.tile.album, .tile.album .still { width: 240px; }
+.tile.album .still { height: 240px; }
 .person { width: 200px; text-align: center; }
 .person .face { position: relative; display: block; width: 170px; height: 170px; margin: 0 auto; border-radius: 50%; overflow: hidden; background: #252c35; font-size: 52px; font-weight: 600; line-height: 170px; color: #6f7a87; }
 .person .face img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -222,7 +228,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .card.playlist .cover img { object-fit: cover; }
 /* the player's buttons for the playlist playing, shown only while one plays */
 .queue-only { display: none !important; }
-.queue-on .queue-only { display: flex !important; }
+.queue-on .queue-only { display: flex !important; align-items: center; }
 
 #person { background: #0c0f13; overflow: hidden; }
 #ps-scroll { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; padding: 80px 90px 60px; }
@@ -235,6 +241,24 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #ps-facts { font-size: 28px; }
 #ps-in { margin: 0 0 20px; font-size: 38px; }
 #ps-bio { margin: 24px 0 0; font-size: 27px; line-height: 1.45; max-height: 312px; overflow: hidden; }
+
+/* An artist's, a decade's or a genre's page */
+#music { background: #0c0f13; overflow: hidden; }
+#mp-scroll { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; padding: 80px 90px 60px; }
+#mp-head { display: flex; align-items: flex-start; margin-bottom: 40px; }
+#mp-photo { position: relative; flex: none; width: 380px; height: 380px; margin-right: 70px; border-radius: 16px; overflow: hidden; background: #252c35;
+  font-size: 110px; font-weight: 600; line-height: 380px; text-align: center; color: #6f7a87; }
+#mp-photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+#mp-main { flex: 1; min-width: 0; }
+#mp-name { margin: 0 0 14px; font-size: 64px; line-height: 1.1; max-height: 142px; overflow: hidden; }
+#mp-facts { font-size: 28px; }
+#mp-actions { margin: 24px 0 0; }
+#mp-actions .btn { height: 80px; padding: 0 44px; margin-right: 18px; font-size: 28px; display: flex; align-items: center; }
+#mp-actions .btn svg { width: 38px; height: 38px; margin-right: 12px; fill: currentColor; }
+/* the first lines of the article, the last one ending in "..." */
+#mp-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; margin: 24px 0 0; font-size: 27px; line-height: 1.45; overflow: hidden; }
+#mp-source { margin-top: 10px; font-size: 22px; }
+#mp-in { margin: 0 0 20px; font-size: 38px; }
 
 /* Player */
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; }
@@ -327,6 +351,18 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #cd-tracks li:focus { background: #ffc83d; }
 #cd-tracks li:focus .n, #cd-tracks li:focus .d, #cd-tracks li:focus .t { color: #14171b; }
 .cd-mode .dvd-only { display: none !important; }
+.cd-only { display: none !important; }
+.cd-mode .cd-only { display: flex !important; }
+/* its lyrics, in the place of its tracks */
+#cd-lyrics { position: relative; flex: 1; min-width: 0; height: 720px; padding: 0 30px; overflow: hidden; border-radius: 14px; outline: none; }
+#cd-lyrics:focus { box-shadow: 0 0 0 4px #ffc83d; }
+#cd-lyrics p { margin: 0; }
+#cd-lyrics .line { padding: 9px 0; font-size: 38px; line-height: 1.3; color: #7d8894; }
+#cd-lyrics .line.past { color: #5a646f; }
+#cd-lyrics .line.now { color: #ffc83d; font-weight: 600; }
+#cd-lyrics .plain { padding: 20px 0; font-size: 32px; line-height: 1.5; white-space: pre-line; }
+#cd-lyrics .note { padding-top: 320px; font-size: 32px; text-align: center; color: #a4b0bd; }
+#cd-lyrics .source { padding: 24px 0; font-size: 22px; color: #a4b0bd; }
 
 /* Dialog */
 #dialog { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 8, .78); z-index: 10; }

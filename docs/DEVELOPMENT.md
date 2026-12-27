@@ -56,15 +56,17 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 |---|---|---|
 | Catalog | Move; OK on a tab shows that library, on a disc opens its page, on one of Watching now joins its session | Leave the app |
 | A season open in the grid | Move and open | Close the season (the focus back on its card) |
-| A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra, a CD's track), marks, chooses a language or opens a person | Return to where it was opened from (the library, a person's page) |
+| A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra, a CD's track), marks, chooses a language or opens a person, or a CD's artist, decade, genre or another CD of the artist | Return to where it was opened from (the library, another page) |
 | A person's page | Move along their discs; OK opens one's page | Return to the disc's page it was opened from |
+| An artist's, a decade's or a genre's page | OK on Mix or Radio plays it, on a disc opens its page | Return to the CD's page it was opened from |
 | Servers | Move and open | Return to the library, or leave the app when no server is open |
 | A server's form, the login | Move, OK to type | Return to the servers |
 | DVD menu, bar closed | Go to the disc's menu | Open the bar |
 | DVD film, bar closed | Up, Down and OK open the bar. Left and Right go to the disc | Return: the menu of what is playing |
 | DVD, bar open | Move between the controls | Close the bar |
 | Blu-ray, bar closed | Go to the disc (its menu, or its pop-up menu over the film) | Open the bar |
-| CD | Move through the tracks and controls | Return to the disc's page |
+| CD | Move through the tracks and controls | Return to the page it was played from |
+| A CD's lyrics | Up and Down scroll words without times, then leave for the controls; OK pauses | Return to the page it was played from |
 
 - The discs of a TV season (`Show S02 D1`, or a season set in StreamISO's editor) form one card, as on StreamISO's web
   page. OK opens the season's discs right after its card, in disc order, and the cards after it move on; OK on its card
@@ -80,6 +82,13 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
   at once (`PUT /api/disc/<id>/langs`); languages show by their names from a table in `i18n.js`, as webOS's engines have
   no `Intl.DisplayNames`. A person of the cast opens their page (`GET /api/person/<id>`), with the discs of the
   library they are in.
+- The music pages (`music.js`) are an artist's (`GET /api/artist?name=`, drawn at once with their albums and filled in when
+  the answer comes), a decade's and a genre's. An artist's albums are the CDs with their name, compared as the server
+  does: lowered, letters and digits only. Mix and Radio (`POST /api/mix/play`) play as a playlist whose status has `mix`:
+  Next and Previous then go along the mix, not the CD.
+- A CD's lyrics (`lyrics.js`, `GET /api/disc/<id>/lyrics/<n>`) show when chosen in the bar, which this TV keeps
+  (`streamiso.lyrics`). The status comes once a second, so the time between two of them is counted here to light the
+  line on time. With plain video the sound is a few seconds late, and the lines light up that much early.
 - The player has no volume buttons: the TV's remote sets the volume.
 - A DVD starts with the bar closed, so it never covers the disc's own menu. Info opens it, and so do Up or Down during a
   film and Back in a menu. The bar closes by itself after 6 seconds, and then the arrows go to the disc's menu again.
