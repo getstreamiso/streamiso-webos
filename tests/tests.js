@@ -1005,6 +1005,60 @@
       });
     },
 
+    // The opening and credits the server found: OK skips them while the bar is closed.
+    function skipParts() {
+      return toCatalog().then(function () {
+        return toPage(DVD_RESUME);
+      }).then(function () {
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().player.isOpen() && !shown("loading"); }, "start");
+      }).then(function () {
+        return sleep(1200);
+      }).then(function () {
+        check("no skip without parts", !shown("skip"));
+        return post("/_mock/set", { skip: { intro: [0, 5000], credits: 6000, next: 0 }, time: 100 });
+      }).then(function () {
+        return until(function () { return shown("skip"); }, "Skip opening", 3000);
+      }).then(function () {
+        check("in the opening, Skip opening shows", $("skip-label").textContent === S().t("pl.skipIntro"), $("skip-label").textContent);
+        return press("info");
+      }).then(function () {
+        check("the bar hides it", shown("bar") && !shown("skip"));
+        return press("back");
+      }).then(function () {
+        return until(function () { return shown("skip"); }, "Skip opening back", 3000);
+      }).then(clearLog).then(function () {
+        return press("enter");
+      }).then(actions).then(function (log) {
+        check("OK skips the opening", hasAction(log, "skip", "intro") && !shown("bar"), log);
+        check("and the button goes", !shown("skip"));
+        return sleep(1500);
+      }).then(function () {
+        check("past the opening, nothing to skip", !shown("skip"));
+        return post("/_mock/set", { time: 6100, skip: { intro: [0, 5000], credits: 6000, next: 3 } });
+      }).then(function () {
+        return until(function () { return shown("skip"); }, "Skip credits", 3000);
+      }).then(function () {
+        check("in the credits of an episode, Next episode shows", $("skip-label").textContent === S().t("pl.skipCreditsNext"), $("skip-label").textContent);
+        return post("/_mock/set", { no_control: true });
+      }).then(function () {
+        return until(function () { return !shown("skip"); }, "no skip without control", 5000).then(function () { check("who does not control sees no skip", true); },
+          function () { check("who does not control sees no skip", false); });
+      }).then(function () {
+        return post("/_mock/set", { no_control: false });
+      }).then(function () {
+        return until(function () { return shown("skip"); }, "Skip credits again", 5000);
+      }).then(clearLog).then(function () {
+        return press("enter");
+      }).then(actions).then(function (log) {
+        check("OK skips the credits", hasAction(log, "skip", "credits"), log);
+        return post("/_mock/set", { skip: null });
+      }).then(function () {
+        return press("stop");
+      });
+    },
+
     function seekLine() {
       return toCatalog().then(function () {
         return toPage(DVD_RESUME);

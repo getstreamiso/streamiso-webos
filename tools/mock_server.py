@@ -164,6 +164,8 @@ def reset():
                   "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False,
                   # every session of the player plays a disc: playing answers 409 no_free_session
                   "busy": False,
+                  # the opening and credits found in the film (the "segments" task), as its status says them
+                  "skip": None,
                   # watching together: someone else (Bia) opened the disc, and whether the TV may control it
                   "others": False, "no_control": False, "together": False, "everyone": True, "control_users": []})
     del chat[:]
@@ -291,11 +293,14 @@ def disc_status(disc):
                 "audio": [{"id": 4352, "name": "Track 1 - [English]"}],
                 "subtitles": [{"id": -1, "name": "Disable"}, {"id": 4608, "name": "Track 1 - [English]"}]}
     # A real disc's menu reports title 0 and a short duration, not "no duration".
-    return {"state": vlc_state, "time": int(state["time"]) % 190 if state["in_menu"] else int(state["time"]),
+    out = {"state": vlc_state, "time": int(state["time"]) % 190 if state["in_menu"] else int(state["time"]),
             "length": 190 if state["in_menu"] else state["film_length"],
             "volume": state["volume"], "chapter": 0 if state["in_menu"] else 3, "title": 0 if state["in_menu"] else 1,
             "audio": [{"id": 1, "name": "English"}, {"id": 2, "name": "Portuguese"}],
             "subtitles": [{"id": -1, "name": "Disable"}, {"id": 3, "name": "English"}, {"id": 4, "name": "Portuguese"}]}
+    if state["skip"] and not state["in_menu"]:
+        out["skip"] = state["skip"]
+    return out
 
 
 def command(action, value):
@@ -344,6 +349,11 @@ def command(action, value):
     elif action in ("chapter_next", "track_next") and disc["kind"] == "cd":
         state["track"] += 1
         state["time"] = 0.0
+    elif action == "skip":
+        part = state["skip"] and not state["in_menu"] and state["skip"].get(value)
+        if not part:
+            return 409, {"error": "Nothing to skip here", "code": "nothing_to_skip"}
+        state["time"] = float(part[1] if value == "intro" else state["film_length"] - 1)
     elif action == "nav" and value == "activate":
         state["in_menu"] = False
     elif action == "return" and disc.get("format") == "bluray":
