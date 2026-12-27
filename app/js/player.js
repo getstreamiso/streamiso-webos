@@ -78,6 +78,32 @@
     fire("nav", value);
   }
 
+  // Skip opening and Skip credits (the status's "skip"): the part that can be skipped at this point of the title,
+  // or "". While it shows, OK skips it, as the button of StreamISO's web player; the bar keeps its keys.
+  function skipNow() {
+    var st = session.status;
+    if (!st || !st.skip || session.kind === "cd" || inMenu()) return "";
+    if (session.group && !session.group.can_control) return "";
+    var t = st.time || 0, intro = st.skip.intro, credits = st.skip.credits;
+    if (intro && t >= intro[0] && t < intro[1] - 2) return "intro";
+    if (credits && t >= credits && (!st.length || t < st.length - 2)) return "credits";
+    return "";
+  }
+  function skipPart(part) {
+    var next = part === "credits" && session.status.skip.next;
+    osd(S.t(part === "intro" ? "pl.skippingIntro" : next ? "pl.skipCreditsNext" : "pl.skippingCredits"));
+    session.status.skip = null;  // gone at once: the next status says what is left
+    renderSkip();
+    fire("skip", part);
+  }
+  function renderSkip() {
+    var part = session.barOpen ? "" : skipNow();
+    S$("skip").hidden = !part;
+    if (part) {
+      S$("skip-label").textContent = S.t(part === "intro" ? "pl.skipIntro" : session.status.skip.next ? "pl.skipCreditsNext" : "pl.skipCredits");
+    }
+  }
+
   // ------------------------------------------------------------- the bar (DVD)
   function bumpBar() {
     clearTimeout(session.barTimer);
@@ -100,6 +126,7 @@
     session.barOpen = false;
     S$("bar").hidden = true;
     S.focus.setScope(S$("sink"));
+    renderSkip();
   }
 
   function closePop() {
@@ -484,6 +511,7 @@
     if (q) extra = (extra ? extra + "  \u00b7  " : "") + S.t("pl.queue", { name: q.name, i: q.index + 1, n: q.count });
     S$("bar").classList.toggle("queue-on", !!q);
     S$("bar-extra").textContent = extra;
+    renderSkip();
   }
 
   function renderCaption() {
@@ -865,6 +893,7 @@
     S$("together").hidden = true;
     S$("cd").hidden = true;
     S$("hint").hidden = true;
+    S$("skip").hidden = true;
     S$("osd").hidden = true;
     S$("chat").hidden = true;
     S$("chat").innerHTML = "";
@@ -965,7 +994,9 @@
       return;
     }
     if (!session.barOpen) {
-      if (name === "info" || (name === "back" && inMenu())) openBar();
+      var part = name === "enter" ? skipNow() : "";
+      if (part) skipPart(part);
+      else if (name === "info" || (name === "back" && inMenu())) openBar();
       else if (name === "back") sendReturn();
       else if (name === "left" || name === "right") sendNav(name);
       else if (name === "up" || name === "down" || name === "enter") {
