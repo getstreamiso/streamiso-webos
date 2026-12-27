@@ -1152,7 +1152,16 @@
         check("down leaves the list for the buttons", active().hasAttribute("data-act"), active().tagName);
         return press("up");
       }).then(function () {
-        check("up returns to the list", active().tagName === "LI", active().tagName);
+        check("up returns to the list, on the track playing", active() === $("cd-tracks").children[2], active().textContent);
+        return press("right");
+      }).then(function () {
+        check("Right leaves the tracks for play and pause", active() === $("btn-toggle"), active().tagName);
+        return pressAll(["up", "up"]);
+      }).then(function () {
+        check("and Up, past the progress line, comes back to the track playing", active() === $("cd-tracks").children[2], active().tagName);
+        return pressAll(["up", "left"]);
+      }).then(function () {
+        check("Left leaves them too", active() === $("btn-toggle"), active().tagName);
         return press("back");
       }).then(function () {
         return backOnPage();

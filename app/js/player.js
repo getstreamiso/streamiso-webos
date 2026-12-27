@@ -492,6 +492,9 @@
     if (el && !list.contains(document.activeElement)) list.scrollTop = el.offsetTop - list.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
   }
 
+  // The row of the track playing, when the tracks show.
+  function playingTrack() { return S$("cd-tracks").hidden ? null : S$("cd-tracks").children[session.track] || null; }
+
   // A CD's lyrics in the place of its tracks, or its tracks, as chosen on this TV.
   function renderLyrics() {
     var on = S.lyrics.wanted(), st = session.status;
@@ -1026,6 +1029,10 @@
       else if (document.activeElement === S$("cd-lyrics") && (name === "up" || name === "down") && S.lyrics.scroll(name)) return;
       else if (name === "enter") S.focus.activate();
       else if (onProgress && (name === "left" || name === "right")) scrub(name === "right" ? 1 : -1);
+      // Left or Right leaves the tracks (or the lyrics) for the controls, without going down the whole list, and Up
+      // from the controls comes back to the track playing.
+      else if ((name === "left" || name === "right") && S$("cd").contains(document.activeElement)) S.focus.focus(S$("btn-toggle"));
+      else if (name === "up" && onProgress && playingTrack()) S.focus.focus(playingTrack());
       else if (ARROWS[name]) S.focus.move(name);
       return;
     }
