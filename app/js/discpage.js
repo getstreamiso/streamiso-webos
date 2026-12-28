@@ -1,7 +1,7 @@
 // A disc's page, as on the web page: its backdrop across the top (or its cover, blurred), the cover, the logo
 // (or the title), the year, runtime, age rating and ratings (TMDB's, and IMDb's, Rotten Tomatoes' and Metacritic's), the buttons (play or continue, start over, remove
 // from Continue, watched, favorite), the tagline, synopsis and genres, and below them a CD's tracks or a DVD's
-// episodes, chapters, extras and easter eggs (OK plays one), the cast and crew along a row (OK opens a person's
+// episodes, chapters and extras (OK plays one), the cast and crew along a row (OK opens a person's
 // page), and the disc's technical details. OK on a disc in the library opens it; Back returns to where it was
 // opened from: the library, or a person's page.
 //
@@ -284,7 +284,7 @@
   }
 
   // The titles worth listing as extras: half a minute or more (shorter are menus' loops), and not the film, an
-  // episode, the title that plays the episodes, or an easter egg (listed apart).
+  // episode, or the title that plays the episodes.
   function extraTitles(dvd) {
     var taken = {}, eps = dvd.episodes;
     if (eps && eps.list.length) {
@@ -293,13 +293,7 @@
     } else {
       taken[dvd.main] = true;
     }
-    return dvd.titles.filter(function (x) { return !taken[x.n] && x.duration >= 30 && !x.egg; });
-  }
-
-  function eggTitles(dvd) {
-    var taken = {};
-    ((dvd.episodes && dvd.episodes.list) || []).forEach(function (x) { taken[x.title] = true; });
-    return dvd.titles.filter(function (x) { return x.egg && !taken[x.n]; });
+    return dvd.titles.filter(function (x) { return !taken[x.n] && x.duration >= 30; });
   }
 
   function drawDVD(list, dvd) {
@@ -336,17 +330,16 @@
       });
       list.appendChild(sec);
     }
-    [[S.t("dp.extras"), "", extraTitles(dvd)], [S.t("dp.eggs"), S.t("dp.eggsNote"), eggTitles(dvd)]].forEach(function (s) {
-      if (!s[2].length) return;
-      sec = section(s[0], s[1]);
+    var extras = extraTitles(dvd);
+    if (extras.length) {
+      sec = section(S.t("dp.extras"), "");
       row = shelf(sec);
-      s[2].forEach(function (x) {
+      extras.forEach(function (x) {
         tile(row, { key: "t:" + x.n, thumb: still(x.n), num: String(x.n), name: S.t("dp.title", { n: x.n }),
-          sub: S.formatTime(x.duration) + (x.egg && S.hasText("dp.egg." + x.egg) ? " · " + S.t("dp.egg." + x.egg) : ""),
-          start: { title: x.n } });
+          sub: S.formatTime(x.duration), start: { title: x.n } });
       });
       list.appendChild(sec);
-    });
+    }
     fillStills(dvd.thumbs || {});
     drawLangs(list, disc, main);
     drawTech(list, main);

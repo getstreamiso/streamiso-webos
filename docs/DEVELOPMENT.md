@@ -75,7 +75,7 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 - The tabs are the favorites, then the libraries the account sees, from `/api/discs` (`libraries`, and each disc's
   `libraries`). The tab chosen is kept (`streamiso.tab`); a library gone gives way to the first one.
 - A disc's page shows at once what the library knows of the disc, then what `GET /api/disc/<id>` adds: a CD's
-  tracks, a DVD's episodes, chapters, extras and easter eggs, its people and its technical details. A chapter, an
+  tracks, a DVD's episodes, chapters and extras, its people and its technical details. A chapter, an
   episode or an extra plays with `{ "title": n, "chapter": n }`. While chapter stills are being made, the page asks
   again every 3 seconds and they appear as they come. Down past the last row scrolls to what is below it. The play key
   plays the disc from its page. Leaving a disc (Stop, the back arrow in the bar) returns to its page. A CD's track
