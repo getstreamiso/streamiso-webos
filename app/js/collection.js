@@ -45,7 +45,7 @@
       by[k].discs.push(d);
     });
     return Object.keys(by).map(function (k) { return by[k]; }).filter(function (c) {
-      c.discs.sort(S.catalog.byYear);
+      c.discs = S.catalog.inOrder(c.discs);
       c.films = filmsOf(c.discs);
       return c.films.length > 1 || (c.discs.length > 1 && c.key.indexOf("tmdb:") !== 0);
     }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });

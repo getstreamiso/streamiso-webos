@@ -126,6 +126,7 @@
       "cat.removeContinue": "Remove from Continue",
       "cat.continueWatching": "Continue watching",
       "cat.continueListening": "Continue listening",
+      "cat.blurays": "Blu-rays",
       "cat.dvds": "DVDs",
       "cat.cds": "Music CDs",
       "cat.allPlayed": "Everything here has been played already. Press the eye button above to show it.",
@@ -135,6 +136,7 @@
       "cat.serverError": "The server answered with an error",
 
       // A disc's page, and the library's tabs
+      "cat.all": "All",
       "cat.favorites": "Favorites",
       "cat.playlists": "Playlists",
       "cat.collections": "Collections",
@@ -436,6 +438,7 @@
       "cat.removeContinue": "Tirar de Continuar",
       "cat.continueWatching": "Continuar assistindo",
       "cat.continueListening": "Continuar ouvindo",
+      "cat.blurays": "Blu-rays",
       "cat.dvds": "DVDs",
       "cat.cds": "CDs de música",
       "cat.allPlayed": "Tudo aqui já foi visto. Aperte o botão do olho, acima, para mostrar.",
@@ -445,6 +448,7 @@
       "cat.serverError": "O servidor respondeu com um erro",
 
       // A disc's page, and the library's tabs
+      "cat.all": "Tudo",
       "cat.favorites": "Favoritos",
       "cat.playlists": "Playlists",
       "cat.collections": "Coleções",
