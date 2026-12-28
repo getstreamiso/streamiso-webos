@@ -17,9 +17,9 @@
   var SEEN_KEY = "streamiso.hideSeen";
   var showSeen = false;       // also list the discs already watched / listened to
   try { showSeen = localStorage.getItem(SEEN_KEY) === "0"; } catch (e) { /* storage is optional */ }
-  // The tab chosen last: "favorites", or "library:" and a library's name.
+  // The tab chosen last: "all", "favorites", or "library:" and a library's name.
   var TAB_KEY = "streamiso.tab";
-  var FAVORITES = "favorites", PLAYLISTS = "playlists", LIBRARY = "library:";
+  var EVERYTHING = "all", FAVORITES = "favorites", PLAYLISTS = "playlists", LIBRARY = "library:";
   var onPlaylist = null, onCollection = null;
   var playlistsShown = 0;     // counts the times the Playlists tab was drawn, so an old answer is dropped
   var tabJustChosen = false;
@@ -116,9 +116,24 @@
     return out;
   }
 
-  // A collection's films in the order they came out: by year, then as a season's discs.
-  function byYear(a, b) {
-    return ((given(a.year) ? a.year : 99999) - (given(b.year) ? b.year : 99999)) || byDiscNumber(a, b);
+  // A collection's discs in order, as on the web page: the films by year, disc and title, and each series whole at
+  // the year it began, season after season (S1 D1, S1 D2, S2 D1...), whether its discs have that year or their
+  // season's.
+  function inOrder(discs) {
+    var began = {};
+    var all = discs.map(function (d) {
+      var s = seasonOf(d), year = given(d.year) ? d.year : 99999;
+      var series = s && given(s.season) ? s.key.slice(0, s.key.lastIndexOf("|")) : "";
+      if (series) began[series] = Math.min(year, given(began[series]) ? began[series] : 99999);
+      return { d: d, s: s, series: series, year: year };
+    });
+    all.forEach(function (x) { if (x.series) x.year = began[x.series]; });
+    all.sort(function (a, b) {
+      var first = a.year - b.year || (a.series ? 1 : 0) - (b.series ? 1 : 0);
+      if (!first && a.series) first = (a.series < b.series ? -1 : a.series > b.series ? 1 : 0) || a.s.season - b.s.season;
+      return first || byDiscNumber(a.d, b.d);
+    });
+    return all.map(function (x) { return x.d; });
   }
 
   // The card a disc shares with others: its season's, or its film's on several discs. The numbered discs of a
@@ -153,11 +168,13 @@
   }
 
   // ---------------------------------------------------------------- tabs
-  // The favorites, then the libraries in the order of the settings. None when the server has no library yet.
+  // Everything (with more than one library), the favorites, then the libraries in the order of the settings. None when the server has no library yet.
   function tabs() {
     var libraries = (data && data.libraries) || [];
     if (!libraries.length) return [];
-    return [{ key: FAVORITES, label: S.t("cat.favorites") }, { key: PLAYLISTS, label: S.t("cat.playlists") }].concat(libraries.map(function (l) {
+    var all = libraries.length > 1 ? [{ key: EVERYTHING, label: S.t("cat.all") }] : [];
+    return all.concat([{ key: FAVORITES, label: S.t("cat.favorites") }, { key: PLAYLISTS, label: S.t("cat.playlists") }],
+      libraries.map(function (l) {
       return { key: LIBRARY + l.name, label: l.name };
     }));
   }
@@ -167,13 +184,14 @@
     var list = tabs();
     if (!list.length) return "";
     for (var i = 0; i < list.length; i++) if (list[i].key === tabKey) return tabKey;
-    return list.length > 2 ? list[2].key : list[0].key;
+    for (var j = 0; j < list.length; j++) if (list[j].key.indexOf(LIBRARY) === 0) return list[j].key;
+    return list[0].key;
   }
 
   // The discs of the tab shown (all of them with no tabs).
   function tabDiscs() {
     var key = activeTab();
-    if (!key) return data.discs;
+    if (!key || key === EVERYTHING) return data.discs;
     if (key === FAVORITES) return data.discs.filter(function (d) { return d.favorite; });
     if (key === PLAYLISTS) return [];
     var name = key.slice(LIBRARY.length);
@@ -393,7 +411,7 @@
       return it.discs.filter(function (d) { return !d.watched; })[0] || it.discs[0];
     }).filter(function (d) { return d.kind !== "cd"; });
     var next = {};  // each collection's film to watch next
-    films.filter(function (d) { return d.collection; }).sort(byYear).forEach(function (d) {
+    inOrder(films.filter(function (d) { return d.collection; })).forEach(function (d) {
       var k = d.collection.key;
       if (!next[k] || (next[k].watched && !d.watched)) next[k] = d;
     });
@@ -572,7 +590,7 @@
     var next = nextUp(discs);
     addSection(list, S.t("cat.nextUp"), discs.filter(function (d) { return next.indexOf(d) !== -1; }), data.playing);
     // then "Because you watched" and a row of each of the most common genres, in a library's tab
-    if (activeTab().indexOf(LIBRARY) === 0) {
+    if (activeTab() === EVERYTHING || activeTab().indexOf(LIBRARY) === 0) {
       becauseRows(discs).forEach(function (r) {
         addSection(list, S.t("cat.because", { title: r.from.title }), r.discs, data.playing);
       });
@@ -581,7 +599,8 @@
       });
     }
     var hidden = 0;
-    [[S.t("cat.dvds"), function (d) { return d.kind !== "cd"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
+    [[S.t("cat.blurays"), function (d) { return d.kind !== "cd" && d.format === "bluray"; }],
+      [S.t("cat.dvds"), function (d) { return d.kind !== "cd" && d.format !== "bluray"; }], [S.t("cat.cds"), function (d) { return d.kind === "cd"; }]].forEach(function (s) {
       var all = rest.filter(s[1]);
       var visible = all.filter(function (d) { return !seenHidden(d); });
       hidden += all.length - visible.length;
@@ -732,7 +751,7 @@
     },
     seasonOf: seasonOf,
     groupOf: groupOf,
-    byYear: byYear,
+    inOrder: inOrder,
     letterOf: letterOf,
     // A disc of the library by its id (null when the account does not see it).
     disc: function (id) { return (data ? data.discs : []).filter(function (d) { return d.id === id; })[0] || null; },

@@ -148,7 +148,7 @@
 
     function catalog() {
       return toCatalog().then(function () {
-        check("sections for discs in progress, DVDs and CDs", doc().querySelectorAll(".section-title").length === 3);
+        check("sections for discs in progress, Blu-rays, DVDs and CDs", doc().querySelectorAll(".section-title").length === 4);
         check("first card has the focus", cardId() === DVD_RESUME, cardId());
         var first = discCard(DVD_RESUME);
         check("type tag", first.querySelector(".tag").textContent === "DVD");
@@ -206,13 +206,13 @@
         });
       };
       return toCatalog(false).then(function () {
-        check("discs in progress come first", JSON.stringify(titles()) === '["Continue","DVDs","Music CDs"]', titles());
+        check("discs in progress come first", JSON.stringify(titles()) === '["Continue","Blu-rays","DVDs","Music CDs"]', titles());
         check("the progress section lists them", JSON.stringify(inSection(0)) === JSON.stringify([DVD_RESUME, SEASON_D2, CD_RESUME]), inSection(0));
         check("the first one has the focus", cardId() === DVD_RESUME, cardId());
-        check("a disc in progress leaves its section", inSection(1).indexOf(DVD_RESUME) === -1 && inSection(2).indexOf(CD_RESUME) === -1);
+        check("a disc in progress leaves its section", inSection(2).indexOf(DVD_RESUME) === -1 && inSection(3).indexOf(CD_RESUME) === -1);
         check("watched DVDs are hidden", !discCard(DVD_PLAIN) && !discCard("d00000000012") && !discCard(OTHER_SEASON));
         check("listened CDs are hidden", !discCard(CD_PLAIN));
-        check("a season in progress keeps its card", inSection(1).indexOf("group") >= 0 && !discCard(SEASON_D1), inSection(1));
+        check("a season in progress keeps its card", inSection(2).indexOf("group") >= 0 && !discCard(SEASON_D1), inSection(2));
         var eye = $("catalog-seen");
         check("the Hide switch is on", /Hide played/.test(eye.textContent) && eye.getAttribute("aria-pressed") === "true",
           eye.textContent.trim());
@@ -392,7 +392,7 @@
       var tab = function (k) { return doc().querySelector('#catalog-tabs [data-tab="' + k + '"]'); };
       var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
       return toCatalog().then(function () {
-        check("a tab for the favorites and each library", JSON.stringify(labels()) === '["Favorites","Playlists","Everything","Films","Series","Music"]', labels());
+        check("a tab for everything, the favorites and each library", JSON.stringify(labels()) === '["All","Favorites","Playlists","Everything","Films","Series","Music"]', labels());
         check("the first library is shown at first", tab("library:Everything").classList.contains("on") && S().catalog.tab() === "library:Everything");
         S().focus.focus(tab("library:Music"));
         return press("enter");
@@ -405,6 +405,11 @@
         return press("down");
       }).then(function () {
         check("down from the tabs reaches the discs", !!cardId() && cardId().charAt(0) === "c", cardId());
+        S().focus.focus(tab("all"));
+        return press("enter");
+      }).then(function () {
+        check("the All tab shows the discs of every library", cards().indexOf(DVD_RESUME) >= 0 &&
+          cards().some(function (id) { return id.charAt(0) === "c"; }), cards());
         S().focus.focus(tab("favorites"));
         return press("enter");
       }).then(function () {
@@ -1362,6 +1367,10 @@
         // a film and a CD
         var mixed = S().collection.of([{ id: "m1", kind: "cd", title: "Songs", year: 1988 }, { id: "m2", kind: "dvd", title: "Film", year: 1987 }]
           .map(function (x) { x.collection = { key: "name:mixed", name: "Mixed" }; return x; }));
+        var lost = S().collection.of([[2, 1], [10, 1], [1, 2], [2, 2], [1, 1]].map(function (n) {
+          return { id: "S" + n[0] + "D" + n[1], kind: "dvd", title: "Lost", year: n[0] === 2 ? 2005 : 2004, season: n[0], disc: n[1], collection: { key: "name:lost", name: "Lost" } };
+        }));
+        check("a series in a collection goes season by season", lost[0].discs.map(function (x) { return x.id; }).join() === "S1D1,S1D2,S2D1,S2D2,S10D1");
         check("a collection may mix films and CDs", mixed.length === 1 && mixed[0].discs.map(function (x) { return x.id; }).join() === "m2,m1" &&
           /1987\u20131988 \u00b7 2 discs/.test(S().collection.card(mixed[0], function () {}).textContent));
         // two films of the same year, one of them with no disc number
@@ -1438,7 +1447,7 @@
       }).then(function () {
         var title = active().querySelector(".card-title");
         check("a letter jumps to its first card", !!title && /^S/.test(title.textContent) && !!active().closest(".grid.kind"), title && title.textContent);
-        var row = doc().querySelectorAll(".grid.kind")[0].querySelectorAll(".card");
+        var row = doc().querySelectorAll(".grid.kind")[1].querySelectorAll(".card"); // the DVDs
         S().focus.focus(row[6]);
         return press("right");
       }).then(function () {
@@ -2141,7 +2150,7 @@
         return until(function () { return doc().querySelector(".card:focus"); }, "the library in Portuguese");
       }).then(function () {
         var titles = Array.prototype.map.call(doc().querySelectorAll(".section-title"), function (el) { return el.textContent; });
-        check("the library speaks Portuguese", titles[0] === "Continuar" && titles[1] === "DVDs" && titles[2] === "CDs de música", titles);
+        check("the library speaks Portuguese", titles[0] === "Continuar" && titles[1] === "Blu-rays" && titles[2] === "DVDs" && titles[3] === "CDs de música", titles);
         check("the page's own words too", $("catalog-settings").textContent === "Trocar servidor" && doc().documentElement.lang === "pt-BR",
           $("catalog-settings").textContent);
         check("and the buttons' names", doc().querySelector('[data-act="subs"]').getAttribute("aria-label") === "Legendas");
