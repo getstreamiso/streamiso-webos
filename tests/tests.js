@@ -447,8 +447,8 @@
         check("a favorite says so", key("favorite").getAttribute("aria-pressed") === "true");
         return until(function () { return tiles(".tile").length > 0; }, "the page's sections");
       }).then(function () {
-        check("chapters, extras, eggs, people and details", JSON.stringify(heading()) ===
-          '["Chapters","Extras","Easter eggs (experimental)","Languages","Technical details","Cast and crew"]', heading());
+        check("chapters, extras, people and details", JSON.stringify(heading()) ===
+          '["Chapters","Extras","Languages","Technical details","Cast and crew"]', heading());
         check("a chapter at the very end is left out", doc().querySelectorAll('#dp-sections [data-key^="ch:"]').length === 5);
         check("the stills made show", doc().querySelectorAll('#dp-sections [data-key^="ch:"] img').length === 2);
         check("a short title is no extra", !key("t:3") && !!key("t:2") && !!key("t:4"));
@@ -481,9 +481,9 @@
         check("right moves along the row", active() === key("ch:5"), active().getAttribute("data-key"));
         var row = active().parentNode, r = active().getBoundingClientRect(), box = row.getBoundingClientRect();
         check("the row scrolls to show it", row.scrollLeft > 0 && r.right <= box.right, [row.scrollLeft, r.right, box.right]);
-        return pressAll(["down", "down"]);
+        return press("down");
       }).then(function () {
-        check("down reaches the easter eggs", active() === key("t:4"), active().getAttribute("data-key"));
+        check("down reaches the extras", /^t:/.test(active().getAttribute("data-key")), active().getAttribute("data-key"));
         return press("down");
       }).then(function () {
         check("then the languages", /^lang:/.test(active().getAttribute("data-key")), active().getAttribute("data-key"));

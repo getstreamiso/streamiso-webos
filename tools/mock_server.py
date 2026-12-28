@@ -218,12 +218,12 @@ def public_disc(disc):
     return {k: v for k, v in disc.items() if k != "mock_tracks"}
 
 
-def title(n, duration, chapters=None, egg=""):
+def title(n, duration, chapters=None):
     return {"n": n, "duration": duration, "chapters": chapters or [0], "angles": 1,
             "video": {"codec": "MPEG-2", "standard": "NTSC", "aspect": "16:9", "width": 720, "height": 480},
             "audio": [{"codec": "AC-3", "channels": 6, "lang": "en", "kind": ""}, {"codec": "AC-3", "channels": 2, "lang": "en", "kind": "commentary"},
                       {"codec": "AC-3", "channels": 2, "lang": "es", "kind": ""}],
-            "subtitles": [{"lang": "pt", "kind": ""}], "egg": egg}
+            "subtitles": [{"lang": "pt", "kind": ""}]}
 
 
 def detail(disc):
@@ -240,7 +240,7 @@ def detail(disc):
         return out
     episodes = None
     if disc["id"] == "d00000000001":
-        titles = [title(1, 6300, [0, 600, 1500, 2400, 3600, 6299]), title(2, 900), title(3, 12), title(4, 120, egg="unreferenced")]
+        titles = [title(1, 6300, [0, 600, 1500, 2400, 3600, 6299]), title(2, 900), title(3, 12), title(4, 120)]
         thumbs = {"t1c1": "/api/cover/d00000000001?v=1", "t1c2": "/api/cover/d00000000002?v=1"}
     elif disc["id"] == "d00000000014":
         titles = [title(n, 1500, [0, 500, 1000]) for n in (1, 2, 3)] + [title(4, 4500)]
