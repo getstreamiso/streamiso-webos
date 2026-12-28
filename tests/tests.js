@@ -481,7 +481,7 @@
         check("right moves along the row", active() === key("ch:5"), active().getAttribute("data-key"));
         var row = active().parentNode, r = active().getBoundingClientRect(), box = row.getBoundingClientRect();
         check("the row scrolls to show it", row.scrollLeft > 0 && r.right <= box.right, [row.scrollLeft, r.right, box.right]);
-        return pressAll(["down", "down"]);
+        return press("down");
       }).then(function () {
         check("down reaches the extras", /^t:/.test(active().getAttribute("data-key")), active().getAttribute("data-key"));
         return press("down");
