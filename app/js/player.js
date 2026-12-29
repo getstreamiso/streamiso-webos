@@ -107,7 +107,7 @@
     var part = session.barOpen ? "" : skipNow();
     S$("skip").hidden = !part;
     if (part) {
-      S$("skip-label").textContent = S.t(part === "intro" ? "pl.skipIntro" : session.status.skip.next ? "pl.skipCreditsNext" : "pl.skipCredits");
+      put("skip-label", S.t(part === "intro" ? "pl.skipIntro" : session.status.skip.next ? "pl.skipCreditsNext" : "pl.skipCredits"));
     }
   }
 
@@ -517,10 +517,18 @@
     }
   }
 
-  // Only changes text and classes: replacing a button here would drop the focus.
+  // Writes a text only when it is another one: the same text written again still makes the TV draw its box again.
+  function put(id, text) {
+    var el = S$(id);
+    if (el.textContent !== text) el.textContent = text;
+  }
+
+  // Only changes text and classes: replacing a button here would drop the focus. A film's bar that is closed is left
+  // alone, with the picture playing over it; opening it draws it.
   function renderStatus() {
     var st = session && session.status;
     if (!st) return;
+    if (!session.barOpen && session.kind !== "cd") { renderSkip(); return; }
     var playing = st.state === "playing";
     var toggleButton = S$("btn-toggle");
     var wanted = S.t(playing ? "pl.pause" : "pl.play");
@@ -531,8 +539,8 @@
     renderCaption();
     var length = st.length || 0;
     var now = session.scrub ? session.scrub.target : st.time || 0;
-    S$("time-now").textContent = length ? S.formatTime(now) : "";
-    S$("time-left").textContent = length ? "−" + S.formatTime(length - now) : "";
+    put("time-now", length ? S.formatTime(now) : "");
+    put("time-left", length ? "−" + S.formatTime(length - now) : "");
     S$("progress-fill").style.width = (length ? Math.min(100, now / length * 100) : 0) + "%";
     var extra = "";
     if (session.kind === "cd") {
@@ -547,14 +555,14 @@
     var q = st.playlist;
     if (q) extra = (extra ? extra + "  \u00b7  " : "") + S.t("pl.queue", { name: q.name, i: q.index + 1, n: q.count });
     S$("bar").classList.toggle("queue-on", !!q);
-    S$("bar-extra").textContent = extra;
+    put("bar-extra", extra);
     renderSkip();
   }
 
   function renderCaption() {
     var active = document.activeElement;
     var inBar = active && S$("bar").contains(active);
-    S$("bar-caption").textContent = inBar ? active.getAttribute("aria-label") || "" : "";
+    put("bar-caption", inBar ? active.getAttribute("aria-label") || "" : "");
   }
 
   // The disc's splash: its cover, its name, and the steps of the opening until the disc starts. After that it
