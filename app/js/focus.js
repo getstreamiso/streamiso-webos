@@ -47,6 +47,12 @@
     return best;
   }
 
+  function scrollBox(el) {
+    var box = el.parentElement;
+    while (box && !box.hasAttribute("data-scroll")) box = box.parentElement;
+    return box;
+  }
+
   // Scrolls a row of a disc's page, or the library's tabs ([data-hscroll]), sideways just enough to show the element.
   function revealAcross(el) {
     var row = el.parentElement;
@@ -62,8 +68,7 @@
   // first row when there is one.
   function reveal(el) {
     revealAcross(el);
-    var box = el.parentElement;
-    while (box && !box.hasAttribute("data-scroll")) box = box.parentElement;
+    var box = scrollBox(el);
     if (!box) return;
     var r = el.getBoundingClientRect();
     var b = box.getBoundingClientRect();
@@ -119,8 +124,19 @@
       var list = candidates();
       var current = document.activeElement;
       var others = list.filter(function (el) { return el !== current; });
-      var index = pick(current.getBoundingClientRect(), others.map(function (el) { return el.getBoundingClientRect(); }), direction,
-        current.classList.contains("field"));
+      var choose = function (els) {
+        return pick(current.getBoundingClientRect(), els.map(function (el) { return el.getBoundingClientRect(); }), direction,
+          current.classList.contains("field"));
+      };
+      // Up and Down go through all of a scrolled box before leaving it: a section scrolled out of sight is farther
+      // on the screen than the bar above the box, which stays in place.
+      var box = direction === "up" || direction === "down" ? scrollBox(current) : null;
+      if (box) {
+        var inside = others.filter(function (el) { return box.contains(el); });
+        var next = choose(inside);
+        if (next >= 0) { place(inside[next]); return true; }
+      }
+      var index = choose(others);
       if (index < 0) return false;
       place(others[index]);
       return true;
