@@ -58,7 +58,14 @@
   // so it keeps the window.
   // A Blu-ray counts as always in a menu: the background of its menu is a long video, so the length says
   // nothing, and its pop-up menu shows over the film. Back or Info open the bar, where Disc menu opens the pop-up.
+  // Opened at a title (a film, an episode, a chapter or where it was left), a Blu-ray plays without its menus: its
+  // status lists none, and the keys are the film's.
+  function noMenus() {
+    var st = session.status;
+    return !!(session.bluray && st && st.menus && !st.menus.length);
+  }
   function inMenu() {
+    if (noMenus()) return false;
     if (session.bluray) return true;
     var st = session.status;
     return !st || !st.length || st.title === 0 || st.length < MENU_MAX_SECONDS;
@@ -761,6 +768,7 @@
       if (st.disc) current.discId = st.disc;
       var wasMenu = current.status && inMenu();
       current.status = st;
+      document.body.classList.toggle("no-menus", noMenus());
       if (wasMenu && !inMenu()) current.lastNav = 0;
       if (current.bdOpening && st.state === "playing" && st.time > 0) current.bdOpening = false;
       if (current.started) S$("loading").hidden = !current.bdOpening && !current.reconnecting;
@@ -936,6 +944,7 @@
     S$("floats").innerHTML = "";
     S$("react-legend").innerHTML = "";
     document.body.classList.remove("cd-mode");
+    document.body.classList.remove("no-menus");
   }
 
   // A session joined from Watching now plays on for the others.
@@ -1039,7 +1048,7 @@
     if (!session.barOpen) {
       var part = name === "enter" ? skipNow() : "";
       if (part) skipPart(part);
-      else if (name === "info" || (name === "back" && inMenu())) openBar();
+      else if (name === "info" || (name === "back" && (inMenu() || noMenus()))) openBar();
       else if (name === "back") sendReturn();
       else if (name === "left" || name === "right") sendNav(name);
       else if (name === "up" || name === "down" || name === "enter") {

@@ -1289,6 +1289,18 @@
         check("a Blu-ray never gets return", !hasAction(log, "return"), log);
         check("the bar closes so the arrows reach the pop-up menu", !shown("bar"));
         return press("stop");
+      }).then(function () {
+        return post("/_mock/set", { bd_opening: 0, bd_straight: true });
+      }).then(function () {
+        return openDisc(BD);
+      }).then(function () {
+        return until(function () { return !shown("loading") && doc().body.classList.contains("no-menus"); }, "the Blu-ray at a title");
+      }).then(clearLog).then(function () {
+        return press("back");
+      }).then(actions).then(function (log) {
+        check("without its menus, Back opens the bar and sends no return", shown("bar") && !hasAction(log, "return"), log);
+        check("and the bar has no Disc menu", doc().querySelector('[data-act="menu"]').offsetWidth === 0);
+        return press("stop");
       });
     },
 
