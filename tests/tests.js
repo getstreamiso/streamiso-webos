@@ -435,7 +435,7 @@
       var tab = function (k) { return doc().querySelector('#catalog-tabs [data-tab="' + k + '"]'); };
       var inBar = function (el) {
         var r = el.getBoundingClientRect(), b = $("catalog-tabs").getBoundingClientRect();
-        return r.left >= b.left && r.right <= b.right;
+        return r.left - 5 >= b.left && r.right + 5 <= b.right;  // with its focus ring
       };
       var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
       return toCatalog().then(function () {
