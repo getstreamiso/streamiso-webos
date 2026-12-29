@@ -740,8 +740,11 @@
 
   function poll() {
     var current = session;
+    if (!current || current.statusBusy) return;  // a slow server is not asked again on top
+    current.statusBusy = true;
     var sentAt = Date.now();
     S.api.status().then(function (st) {
+      current.statusBusy = false;
       if (current !== session || current.failed) return;
       current.failures = 0;
       // Asked before the last command took effect: it would undo what the screen already shows.
@@ -778,6 +781,7 @@
       renderStatus();
       tryStart();
     }, function (err) {
+      current.statusBusy = false;
       if (current !== session || current.failed) return;
       if (err.kind !== "network") return;
       if (++current.failures >= 3) {
@@ -995,7 +999,7 @@
       disc: disc, resume: resume && !S.jumps(start), start: start || null, kind: disc.kind === "cd" ? "cd" : "dvd", bluray: disc.format === "bluray", bdOpening: false, openedAt: Date.now(),
       status: null, stream: null, info: null, failures: 0, track: -1, lastCmd: 0, lastNav: 0,
       streamReady: false, vlcUp: false, starting: false, started: false, failed: false,
-      audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, panel: false
+      audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, statusBusy: false, panel: false
     };
     document.body.classList.toggle("cd-mode", session.kind === "cd");
     S$("splash-art").removeAttribute("src");  // the last disc's cover does not show meanwhile

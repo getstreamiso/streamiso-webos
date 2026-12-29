@@ -11,6 +11,7 @@
   var LOOKUP_MS = 40000;  // what the server may have to ask another service for
   // Long enough for a server that is on, short enough for a glance at whether it answers.
   var PROBE_MS = 4000;
+  var STATUS_MS = 4000;
   // The routes of the player session the TV plays in: POST /api/play/<disc> names it (the server has a few, a disc
   // playing in each).
   var session = "/api/sessions/1";
@@ -274,7 +275,8 @@
     },
     // What is open in the session: the stream's address, the disc and, for a CD, its tracks.
     player: function () { return request(base, session).then(function (data) { return data.player || {}; }); },
-    status: function () { return request(base, session + "/status"); },
+    // Asked every second, one at a time: an answer that takes long is given up soon, for a newer one.
+    status: function () { return request(base, session + "/status", undefined, STATUS_MS); },
     stop: function () { return request(base, session + "/stop", {}); },
     // Best effort, for when the app is closing and cannot wait for an answer. An engine without keepalive (webOS
     // before 5) sends it synchronously instead, so the request still leaves before the page goes.
