@@ -9,6 +9,7 @@
   var lastId = null;          // the card that had the focus: a disc id, or a season's key
   var openKey = null;         // the season whose discs show right after its card, if any
   var observer = null;
+  var drawn = "";             // what the list on the screen was drawn from (see drawnFrom)
   var onOpen = null, onServers = null;
   var onJoin = null;
   var watching = [];  // the server's sessions, for Watching now
@@ -507,6 +508,29 @@
     if (card) S.focus.focus(card);
   }
 
+  // A picture's address without the media token, which the server renews each time the library is read.
+  function withoutToken(url) { return String(url || "").replace(/([?&])t=[^&]*/, "$1"); }
+
+  // The covers on the screen, by address: the list drawn again takes them as they are. A new picture shows only a
+  // moment later, and with a new token it comes from the server again: all the covers blinked.
+  function coversOf(list) {
+    var by = {};
+    Array.prototype.forEach.call(list.querySelectorAll("img[data-src]"), function (img) {
+      var url = withoutToken(img.getAttribute("data-src"));
+      if (img.getAttribute("src") && img.complete && img.naturalWidth) (by[url] = by[url] || []).push(img);
+    });
+    return by;
+  }
+
+  function putCovers(list, by) {
+    Array.prototype.forEach.call(list.querySelectorAll("img[data-src]"), function (img) {
+      var same = (by[withoutToken(img.getAttribute("data-src"))] || []).pop();
+      if (!same) return;
+      same.className = img.className;
+      img.parentNode.replaceChild(same, img);
+    });
+  }
+
   // Covers load as they come near the screen: a big library would otherwise fetch them all at once.
   function loadCovers(list) {
     if (observer) observer.disconnect();
@@ -519,7 +543,9 @@
         observer.unobserve(img);
       });
     }, { root: S.$("catalog-scroll"), rootMargin: "500px 0px" });
-    Array.prototype.forEach.call(list.querySelectorAll("img[data-src]"), function (img) { observer.observe(img); });
+    Array.prototype.forEach.call(list.querySelectorAll("img[data-src]"), function (img) {
+      if (!img.getAttribute("src")) observer.observe(img);
+    });
   }
 
   // The same for engines without IntersectionObserver (Chrome 38 on webOS 3): a check on each scroll.
@@ -647,11 +673,26 @@
     });
   }
 
+  // The card that had the focus, in the row it was chosen in; null when it is gone.
+  function lastCard(list) {
+    if (!lastId) return null;
+    var row = lastSection && list.querySelector(".grid" + selector("data-section", lastSection));
+    var card = list.querySelector(".in-group" + selector("data-id", lastId)) || (row && row.querySelector(selector("data-id", lastId))) ||
+      list.querySelector(selector("data-id", lastId)) ||
+      list.querySelector(selector("data-group", lastId));
+    // a disc that is now inside a season's card
+    var disc = !card && data.discs.filter(function (d) { return d.id === lastId; })[0];
+    var inSeason = disc && groupOf(disc);
+    return inSeason ? list.querySelector(selector("data-group", inSeason.key)) : card;
+  }
+
   // The library, with the open season's discs after its card.
   function render() {
     renderTabs();
     seenLabel();
-    var list = S.$("catalog-list");
+    var list = S.$("catalog-list"), box = S.$("catalog-scroll");
+    var covers = coversOf(list), top = box.scrollTop;
+    var row = list.querySelector(".coll-row"), across = row ? row.scrollLeft : 0;
     list.innerHTML = "";
     var playlistsTab = activeTab() === PLAYLISTS;
     if (!playlistsTab) tabJustChosen = false;
@@ -664,28 +705,42 @@
     }
     renderLibrary(list);
     if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
-    var again = null;
-    if (lastId) {
-      var row = lastSection && list.querySelector(".grid" + selector("data-section", lastSection));
-      again = list.querySelector(".in-group" + selector("data-id", lastId)) || (row && row.querySelector(selector("data-id", lastId))) ||
-        list.querySelector(selector("data-id", lastId)) ||
-        list.querySelector(selector("data-group", lastId));
-      // a disc that is now inside a season's card
-      var disc = !again && data.discs.filter(function (d) { return d.id === lastId; })[0];
-      var inSeason = disc && groupOf(disc);
-      if (inSeason) again = list.querySelector(selector("data-group", inSeason.key));
-    }
+    var again = lastCard(list);
     if (!data.discs.length && !list.querySelector(".empty")) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
     renderLetters(list);
+    putCovers(list, covers);
+    // where it was, before the focus moves it as needed
+    row = list.querySelector(".coll-row");
+    if (row) row.scrollLeft = across;
+    box.scrollTop = top;
     loadCovers(list);
     S.focus.setScope(S.$("catalog"), again || list.querySelector(".coll, .card") || S.$("catalog-tabs").querySelector(".tab.on") ||
       S.$("catalog-seen"));
   }
 
+  // The server and the account the library is of.
+  function whose() { return S.api.server() + " " + JSON.stringify(S.api.current()); }
+  function drawnFrom(answer) {
+    return JSON.stringify([whose(), answer, watching], function (key, value) { return key === "media_token" ? undefined : value; });
+  }
+
+  // Back from a disc nothing has changed, most times: the list stays as it is, with the focus where it was.
   function load(answer) {
     data = answer;
+    if (S.currentScreen() !== "catalog") return;  // something was opened meanwhile; coming back reads it again
+    var from = drawnFrom(answer);
+    if (from === drawn && activeTab() !== PLAYLISTS) {
+      // the covers still to load do it with the new token
+      Array.prototype.forEach.call(S.$("catalog-list").querySelectorAll("img[data-src]:not([src])"), function (img) {
+        var token = /[?&]t=([^&]*)/.exec(S.api.mediaUrl("/"));
+        if (token) img.setAttribute("data-src", img.getAttribute("data-src").replace(/([?&]t=)[^&]*/, "$1" + token[1]));
+      });
+      if (!S.$("catalog").contains(document.activeElement)) S.focus.setScope(S.$("catalog"), lastCard(S.$("catalog-list")));
+      return;
+    }
+    drawn = from;
     render();
   }
 
@@ -732,7 +787,9 @@
     },
     show: function () {
       S.show("catalog");
-      S.focus.setScope(S.$("catalog"), S.$("catalog-settings"));
+      // the library as it was left can be used while the server answers
+      var mine = drawn.indexOf(JSON.stringify([whose()]).slice(0, -1) + ",") === 0;
+      S.focus.setScope(S.$("catalog"), (mine && lastCard(S.$("catalog-list"))) || S.$("catalog-settings"));
       // who is watching now comes with the library; without it, the library still shows
       var sessions = S.api.sessions().then(null, function () { return []; });
       // the user as the server has them now: a language chosen there since starts the app again in it

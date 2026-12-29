@@ -204,6 +204,47 @@
 
     // Up and Down from any card go to the row beside it: also when it is scrolled out of sight, or has fewer cards
     // than this one. The bar above comes only after the first row.
+    // Back in the library its covers stay on the screen, with the scroll and the focus where they were, whether nothing
+    // changed or the list is drawn again, also when the server renewed the token in the covers' addresses.
+    function coversStay() {
+      var covers, top, card, page;
+      var loaded = function () {
+        return Array.prototype.filter.call(doc().querySelectorAll("#catalog-list img"), function (i) { return i.complete && i.naturalWidth; });
+      };
+      var away = function () {
+        S().focus.focus(discCard(CD_PLAIN));
+        covers = loaded();
+        top = $("catalog-scroll").scrollTop;
+        card = discCard(CD_PLAIN);
+        return press("enter").then(function () { return until(onPlay, "the disc's page"); });
+      };
+      // the first look is right after the key, before the server answers
+      var back = function () {
+        press("back");
+        page = cardId();
+        return sleep(500);
+      };
+      var kept = function () {
+        var now = loaded();
+        return covers.length > 5 && covers.every(function (i) { return now.indexOf(i) >= 0; });
+      };
+      return post("/_mock/reset").then(function () { return post("/_mock/set", { renew_media: 1 }); })
+        .then(function () { return loadApp(); }).then(function () {
+          return until(function () { return doc().querySelector(".card:focus") && loaded().length > 5; }, "the covers");
+        }).then(away).then(back).then(function () {
+          check("back in the library, the focus is on the disc at once", page === CD_PLAIN && cardId() === CD_PLAIN, [page, cardId()]);
+          check("nothing changed: the same cards", discCard(CD_PLAIN) === card && kept());
+          return away();
+        }).then(function () {
+          return post("/api/disc/" + DVD_PLAIN + "/watched", { watched: false });
+        }).then(back).then(function () {
+          check("a disc changed: the list is drawn again", discCard(CD_PLAIN) !== card && !discCard(DVD_PLAIN).querySelector(".seen"));
+          check("with the covers already loaded", kept(), [covers.length, loaded().length]);
+          check("in the same place", $("catalog-scroll").scrollTop === top && top > 0 && cardId() === CD_PLAIN, [top, $("catalog-scroll").scrollTop, cardId()]);
+          return post("/_mock/set", { renew_media: 0 });
+        });
+    },
+
     function rowByRow() {
       var wrong = [], tried = 0, tops = [];
       var top = function (el) { return Math.round(el.getBoundingClientRect().top + $("catalog-scroll").scrollTop); };
