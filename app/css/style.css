@@ -381,7 +381,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #cd-tracks li.current .t { color: #ffc83d; font-weight: 600; }
 #cd-tracks li:focus { background: #ffc83d; }
 #cd-tracks li:focus .n, #cd-tracks li:focus .d, #cd-tracks li:focus .t { color: #14171b; }
-.cd-mode .dvd-only { display: none !important; }
+.cd-mode .dvd-only, .no-menus [data-act="menu"], .no-menus [data-act="back"] { display: none !important; }
 .cd-only { display: none !important; }
 .cd-mode .cd-only { display: flex !important; }
 /* its lyrics, in the place of its tracks */

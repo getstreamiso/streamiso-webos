@@ -181,6 +181,7 @@ def reset():
                   "stream_silent": False, "audio_blocked": True, "unlock_blocked": 0, "fail_start": 0, "film_length": 6300,
                   # a Blu-ray's time stays at 0 for this long after the start, as while its Java program starts
                   "bd_opening": 3.0, "bd_hold_until": 0.0,
+                  "bd_straight": False,  # the Blu-ray opened at a title, without its menus
                   # Quick Connect: the code an app is showing, and whether someone typed it
                   "qc_secret": None, "qc_authorized": False, "setup_needed": False, "jellyfin_login": False,
                   # every session of the player plays a disc: playing answers 409 no_free_session
@@ -291,6 +292,8 @@ def status():
         return {"state": "offline"}
     advance()
     out = disc_status(disc)
+    if disc.get("format") == "bluray":
+        out["menus"] = [] if state["bd_straight"] else ["title", "popup"]
     if state.get("queue") is not None:
         playable = [i for i, it in enumerate(queue_items()) if not it.get("missing")]
         out["disc"] = disc["id"]
