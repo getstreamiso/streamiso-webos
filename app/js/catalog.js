@@ -10,6 +10,9 @@
   var openKey = null;         // the season whose discs show right after its card, if any
   var observer = null;
   var drawn = "";             // what the list on the screen was drawn from (see drawnFrom)
+  var missed = false;         // a cover did not load: the list is drawn again at the next answer
+  var usable = false;         // the list was there to use while the server answered
+  var asked = 0;              // counts the times the library was asked for, so an old answer is dropped
   var onOpen = null, onServers = null;
   var onJoin = null;
   var watching = [];  // the server's sessions, for Watching now
@@ -62,8 +65,16 @@
   // same name as the original stays apart from it. Without a season, a DVD with a disc number (edited, or
   // "Titanic Disc 2" in its title, file name or label) is a film on several discs: season is null and the discs
   // of the same film name form one group. Otherwise null.
+  // It is worked out once for each disc: sorting and grouping a big library ask for it thousands of times.
+  var seasons = window.WeakMap ? new WeakMap() : null;
   function seasonOf(d) {
     if (d.kind === "cd") return null;
+    if (!seasons) return readSeason(d);
+    if (!seasons.has(d)) seasons.set(d, readSeason(d));
+    return seasons.get(d);
+  }
+
+  function readSeason(d) {
     var fromTitle = parseTitle(d.title);
     var file = String(d.rel || "").replace(/^.*\//, "").replace(/\.[^.]*$/, "").replace(/[_.]+/g, " ");
     var label = String(d.label || "").replace(/[_.]+/g, " ");
@@ -141,7 +152,9 @@
   // collection that came out in the same year are one film, even if their titles differ.
   function groupOf(d) {
     var s = seasonOf(d);
-    if (s && s.season === null && d.collection && d.year) s.key = "film:" + d.collection.key + "@" + d.year;
+    if (s && s.season === null && d.collection && d.year) {
+      return { key: "film:" + d.collection.key + "@" + d.year, name: s.name, season: null, disc: s.disc };
+    }
     return s;
   }
 
@@ -271,6 +284,7 @@
     var cover = element("span", "cover");
     var img = document.createElement("img");
     img.alt = "";
+    img.setAttribute("decoding", "async");  // the focus does not wait for the pictures
     img.setAttribute("data-src", S.api.coverUrl(disc));
     if (disc.cover_fill) img.className = "fill";  // cropped to fill the space, as set in the editor
     cover.appendChild(img);
@@ -316,6 +330,7 @@
     var cover = element("span", "cover");
     var img = document.createElement("img");
     img.alt = "";
+    img.setAttribute("decoding", "async");
     img.setAttribute("data-src", S.api.coverUrl(first));
     if (first.cover_fill) img.className = "fill";
     cover.appendChild(img);
@@ -539,6 +554,7 @@
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         var img = entry.target;
+        img.onerror = function () { missed = true; };  // asked again the next time the library shows
         img.src = img.getAttribute("data-src");
         observer.unobserve(img);
       });
@@ -548,22 +564,32 @@
     });
   }
 
-  // The same for engines without IntersectionObserver (Chrome 38 on webOS 3): a check on each scroll.
+  // The same for engines without IntersectionObserver (Chrome 38 on webOS 3): a check at most once a frame while
+  // it scrolls, since each one measures every cover still to come.
   // It stands in for the observer, so disconnect() stops it when the list is drawn again.
   function loadCoversOnScroll(list) {
     var box = S.$("catalog-scroll");
     var pending = Array.prototype.slice.call(list.querySelectorAll("img[data-src]"));
+    var waiting = false, over = false;
+    function later() {
+      if (waiting || !pending.length) return;
+      waiting = true;
+      requestAnimationFrame(check);
+    }
     function check() {
+      waiting = false;
+      if (over) return;
       var view = box.getBoundingClientRect();
       pending = pending.filter(function (img) {
         var r = img.getBoundingClientRect();
         if (r.bottom < view.top - 500 || r.top > view.bottom + 500 || (!r.width && !r.height)) return true;
+        img.onerror = function () { missed = true; };
         img.src = img.getAttribute("data-src");
         return false;
       });
     }
-    box.addEventListener("scroll", check);
-    observer = { disconnect: function () { box.removeEventListener("scroll", check); } };
+    box.addEventListener("scroll", later);
+    observer = { disconnect: function () { over = true; box.removeEventListener("scroll", later); } };
     check();
   }
 
@@ -731,7 +757,7 @@
     data = answer;
     if (S.currentScreen() !== "catalog") return;  // something was opened meanwhile; coming back reads it again
     var from = drawnFrom(answer);
-    if (from === drawn && activeTab() !== PLAYLISTS) {
+    if (from === drawn && !missed && activeTab() !== PLAYLISTS) {
       // the covers still to load do it with the new token
       Array.prototype.forEach.call(S.$("catalog-list").querySelectorAll("img[data-src]:not([src])"), function (img) {
         var token = /[?&]t=([^&]*)/.exec(S.api.mediaUrl("/"));
@@ -741,7 +767,13 @@
       return;
     }
     drawn = from;
+    missed = false;
+    // the viewer may be on the bar already, over the cards of before
+    var active = document.activeElement;
+    var onBar = activeTab() !== PLAYLISTS && S.$("catalog-head").contains(active) && usable ? active : null;
+    var tab = onBar && onBar.getAttribute("data-tab");
     render();
+    if (onBar) S.focus.focus(tab ? S.$("catalog-tabs").querySelector(selector("data-tab", tab)) : onBar);
   }
 
   // A season's card opens its discs right after it (the focus on the first), or closes them (the focus back on it).
@@ -786,10 +818,20 @@
       S.$("catalog-seen").addEventListener("click", toggleSeen);
     },
     show: function () {
+      var turn = ++asked;
       S.show("catalog");
       // the library as it was left can be used while the server answers
       var mine = drawn.indexOf(JSON.stringify([whose()]).slice(0, -1) + ",") === 0;
+      if (!mine) {  // another server's or user's: its discs would not open
+        drawn = "";
+        S.$("catalog-list").innerHTML = "";
+        S.$("catalog-tabs").innerHTML = "";
+        S.$("catalog-letters").hidden = true;
+      }
+      usable = mine;
       S.focus.setScope(S.$("catalog"), (mine && lastCard(S.$("catalog-list"))) || S.$("catalog-settings"));
+      // left meanwhile (a disc opened, another server): the next time asks again
+      function here() { return turn === asked && S.currentScreen() === "catalog"; }
       // who is watching now comes with the library; without it, the library still shows
       var sessions = S.api.sessions().then(null, function () { return []; });
       // the user as the server has them now: a language chosen there since starts the app again in it
@@ -797,9 +839,10 @@
         if (S.wantedLanguage() !== S.language()) location.reload();
       }, function () { /* the library tells what is wrong */ });
       return Promise.all([S.api.discs(), sessions]).then(function (answers) {
+        if (!here()) return;
         watching = answers[1];
         load(answers[0]);
-      }, showError).then(S.splashDone, S.splashDone);
+      }, function (err) { if (here()) showError(err); }).then(S.splashDone, S.splashDone);
     },
     seasonOf: seasonOf,
     groupOf: groupOf,

@@ -3,6 +3,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0f13; color: #eef2f6; font: 30px/1.35 "LG Smart UI", "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none; }
 [hidden] { display: none !important; }
+/* The library keeps its layout while another screen shows, so it is there at once on the way back: laying out hundreds
+   of cards again takes a TV half a second. */
+#catalog[hidden] { display: block !important; visibility: hidden; }
 h1 { margin: 0 0 12px; font-size: 56px; font-weight: 600; }
 h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 .muted { color: #a4b0bd; }

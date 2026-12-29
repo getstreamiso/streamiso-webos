@@ -1757,6 +1757,20 @@
       });
     },
 
+    // Back from a disc's page: the cards are the same ones, not drawn again (hundreds of them freeze a TV).
+    function backKeepsCards() {
+      var card;
+      return toCatalog().then(function () {
+        card = discCard(DVD_PLAIN);
+        return toPage(DVD_PLAIN);
+      }).then(function () { return press("back"); }).then(function () {
+        check("the card has the focus at once", S().currentScreen() === "catalog" && cardId() === DVD_PLAIN, cardId());
+        return sleep(500);  // the server's answer, the same as before
+      }).then(function () {
+        check("the library was not drawn again", discCard(DVD_PLAIN) === card && active() === card, cardId());
+      });
+    },
+
     // A CD's page leads to its artist, decade and genre; each plays a mix or a radio, and Back retraces the way.
     function musicPages() {
       var MORE = "c00000000005";
