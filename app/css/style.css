@@ -150,7 +150,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #disc { background: #0c0f13; overflow: hidden; }
 /* the backdrop scrolls away with the top of the page */
 #dp-art { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-size: cover; background-position: center top; opacity: .5; }
-/* The cover, blurred once by discpage.js: a CSS filter would blur the whole screen again at each move of the focus. */
+/* The cover, blurred once by S.drawBlurred: a CSS filter would blur the whole screen again at each move of the focus. */
 #dp-art.blur { opacity: .55; }
 #dp-blur { display: block; width: 100%; height: 100%; }
 #dp-art:after { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0;
@@ -300,12 +300,11 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 /* The stream never takes the pointer or the focus: all input goes through the app. */
 #stage iframe { pointer-events: none; }
 #sink { position: absolute; left: 0; top: 0; width: 1px; height: 1px; outline: none; }
-/* The disc's splash: the cover blurred behind, the cover, the name, and the steps of the opening.
+/* The disc's splash: the cover blurred behind (S.drawBlurred), the cover, the name, and the steps of the opening.
    webOS before 5 (Chrome 38) only knows animations and filters with the -webkit- prefix. */
 #loading { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0f13; }
-#splash-bg { position: absolute; left: -100px; top: -100px; width: 2120px; height: 1280px; background-size: cover; background-position: center;
-  -webkit-filter: blur(60px) brightness(.45) saturate(1.3); filter: blur(60px) brightness(.45) saturate(1.3); opacity: 0; transition: opacity .6s; }
-#loading.has-art #splash-bg { opacity: 1; }
+#splash-bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity .3s; }
+#loading.has-art #splash-bg { opacity: .75; }
 #splash-body { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: flex; align-items: center; justify-content: center; }
 #splash-art { display: none; width: 480px; height: 720px; margin-right: 100px; object-fit: contain; border-radius: 18px;
   box-shadow: 0 30px 90px rgba(0, 0, 0, .65);

@@ -22,4 +22,23 @@ window.Streamiso = window.Streamiso || {};
     if (h) return h + ":" + (m < 10 ? "0" : "") + m + ":" + ss;
     return m + ":" + ss;
   };
+
+  // The middle of a picture, darkened and blurred: made tiny and large again by halves and doubles, which smooths it.
+  // The TV stretches the small canvas over the screen, which costs nothing. A CSS filter takes long to show on a TV,
+  // and blurs the whole screen again at each change.
+  S.drawBlurred = function (canvas, img) {
+    var w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d");
+    var part = Math.min(img.naturalHeight || h, (img.naturalWidth || w) * h / w);
+    ctx.drawImage(img, 0, ((img.naturalHeight || h) - part) / 2, img.naturalWidth || w, part, 0, 0, w, h);
+    var step = document.createElement("canvas");
+    step.width = w;
+    step.height = h;
+    var other = step.getContext("2d");
+    [[1, 2], [2, 4], [4, 8], [8, 16], [16, 8], [8, 4], [4, 2], [2, 1]].forEach(function (s) {
+      other.drawImage(canvas, 0, 0, w / s[0], h / s[0], 0, 0, w / s[1], h / s[1]);
+      ctx.drawImage(step, 0, 0, w / s[1], h / s[1], 0, 0, w / s[1], h / s[1]);
+    });
+    ctx.fillStyle = "rgba(0, 0, 0, .4)";
+    ctx.fillRect(0, 0, w, h);
+  };
 })(window.Streamiso);
