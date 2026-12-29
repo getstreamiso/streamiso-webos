@@ -195,6 +195,31 @@
       });
     },
 
+    // Up from any card stays in the library while there is a row above, also when that row is scrolled out of sight
+    // or has no card in line: the bar comes only after the first row.
+    function upThroughSections() {
+      var wrong = [], tried = 0;
+      return toCatalog().then(function () {
+        var cards = Array.prototype.slice.call(doc().querySelectorAll("#catalog-list .card"));
+        var top = function (el) { return el.getBoundingClientRect().top; };
+        return cards.reduce(function (p, card) {
+          return p.then(function () {
+            if (top(card) - top(cards[0]) < 10) return null;  // the first row
+            S().focus.focus(cards[cards.length - 1]);  // the page scrolled down, so the card's row is the first in sight
+            S().focus.focus(card);
+            tried++;
+            return press("up").then(function () {
+              if (!active().closest("#catalog-list") || top(active()) >= top(card)) {
+                wrong.push([card.getAttribute("data-id") || "group", active().getAttribute("data-tab") || active().id]);
+              }
+            });
+          });
+        }, Promise.resolve());
+      }).then(function () {
+        check("up from each card reaches the row above, not the bar", tried > 5 && !wrong.length, [tried, wrong]);
+      });
+    },
+
     function seenAndProgress() {
       var SEASON_D1 = "d00000000014", SEASON_D2 = "d00000000013", OTHER_SEASON = "d00000000015";
       var titles = function () {
