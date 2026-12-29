@@ -36,11 +36,25 @@
       playlist: S.playlistPage, music: S.music, collection: S.collection }[current] || S.catalog;
   }
 
+  // A key held down repeats faster than a slow TV draws. A repeat that comes before the last one shows is dropped,
+  // so the focus stops when the key is let go instead of running on through the ones that queued up. The player
+  // counts the repeats (scrub in player.js), so it gets them all.
+  var drawing = false;
+  function tooSoon(e) {
+    if (e.repeat && drawing && current !== "player") return true;
+    if (!drawing) {
+      drawing = true;
+      requestAnimationFrame(function () { setTimeout(function () { drawing = false; }, 0); });
+    }
+    return false;
+  }
+
   function onKeyDown(e) {
     if (S.focus.isLocked()) { S.fields.handleEditingKey(e); return; }
     var name = S.tv.keyName(e);
     if (!name) return;
     e.preventDefault();
+    if (tooSoon(e)) return;
     if (S.dialog.isOpen()) S.dialog.handleKey(name);
     else controller().handleKey(name);
   }

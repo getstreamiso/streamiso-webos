@@ -266,6 +266,7 @@
       var path = thumbs[still.getAttribute("data-thumb")];
       if (!path || still.querySelector("img")) return;
       var img = document.createElement("img");
+      img.decoding = "async"; // a row of pictures does not hold up the keys
       img.alt = "";
       img.src = S.api.mediaUrl(path);
       still.className = "still has-img";
@@ -452,6 +453,7 @@
       });
       var still = element("span", "still");
       var img = document.createElement("img");
+      img.decoding = "async"; // a row of pictures does not hold up the keys
       img.alt = "";
       img.src = S.api.coverUrl(x);
       still.appendChild(img);
@@ -474,6 +476,7 @@
       face.appendChild(element("span", "", initials(p.name)));
       if (p.photo) {
         var img = document.createElement("img");
+        img.decoding = "async"; // a row of pictures does not hold up the keys
         img.alt = "";
         img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
         img.src = S.api.mediaUrl(p.photo);

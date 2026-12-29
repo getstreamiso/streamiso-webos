@@ -13,7 +13,14 @@
   var clock = null;    // { time, since, playing } of the last status
   var timer = null;
 
-  function wanted() { return localStorage.getItem(KEY) === "1"; }
+  // The storage of some TVs throws (full, or turned off): the choice then lasts while the app is open.
+  var chosen = null;
+  function wanted() {
+    if (chosen === null) {
+      try { chosen = localStorage.getItem(KEY) === "1"; } catch (e) { chosen = false; }
+    }
+    return chosen;
+  }
 
   // The line sung at that time: the last one started (-1 before the first).
   function lineAt(list, time) {
@@ -77,7 +84,10 @@
   S.lyrics = {
     lineAt: lineAt,
     wanted: wanted,
-    choose: function (on) { localStorage.setItem(KEY, on ? "1" : "0"); },
+    choose: function (on) {
+      chosen = !!on;
+      try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* only for now, then */ }
+    },
     // Shows the lyrics of a disc's track (n from 1), at that time of it. Called with each status.
     update: function (disc, n, time, playing) {
       clock = { time: time, since: Date.now(), playing: playing };

@@ -19,6 +19,33 @@
     return list.concat(Array.prototype.slice.call(scope.querySelectorAll("[data-focusable]")).filter(isVisible));
   }
 
+  // Whether the focus is where it should be, asking only about the element that has it: measuring everything that
+  // could have it, hundreds of cards in a library, takes a TV tens of milliseconds.
+  function inPlace(el) {
+    return !!el && (el === scope || (scope.contains(el) && el.hasAttribute("data-focusable") && isVisible(el)));
+  }
+
+  // What the focus may go to from an element. From a card of a big grid (.grid), only the cards around it in its own
+  // grid and the ones at both ends of the others are asked where they are: a row holds 7, so the next row always is
+  // among them, and the cost of a key does not grow with the library.
+  var NEAR = 16;
+  function near(current) {
+    var all = scope ? Array.prototype.slice.call(scope.querySelectorAll("[data-focusable]")) : [];
+    var home = current.parentNode;
+    if (!home || !home.classList || !home.classList.contains("grid")) return all.filter(function (el) { return el !== current; });
+    var out = [];
+    for (var start = 0, end; start < all.length; start = end) {
+      var parent = all[start].parentNode;
+      for (end = start + 1; end < all.length && all[end].parentNode === parent; end++) { /* the ones side by side */ }
+      var at = parent === home ? all.indexOf(current) : -1;
+      for (var i = start; i < end; i++) {
+        if (i === at) continue;
+        if (!parent.classList.contains("grid") || (at < 0 ? i < start + NEAR || i >= end - NEAR : Math.abs(i - at) <= NEAR)) out.push(all[i]);
+      }
+    }
+    return out;
+  }
+
   // Picks the best rectangle in a direction, or -1. Up and Down go to the nearest row, however few things it has, and
   // in it to the one most in line. Things line up by where they start, as a row is read: under something wide (a
   // collection, a text field) comes the first thing below it, not the one below its middle.
@@ -96,8 +123,8 @@
   function ensure() {
     if (locked || !scope) return;
     var active = document.activeElement;
+    if (inPlace(active)) return;
     var list = candidates();
-    if (active && list.indexOf(active) >= 0) return;
     if (active && active.tagName === "IFRAME") active.blur();
     try { window.focus(); } catch (e) { /* fine */ }
     var target = last && list.indexOf(last) >= 0 ? last : list[0];
@@ -122,32 +149,33 @@
       last = state.active;
       ensure();
     },
-    focus: function (el) { if (candidates().indexOf(el) >= 0) place(el); },
+    focus: function (el) { if (scope && inPlace(el)) place(el); },
     // Returns true if the focus moved.
     move: function (direction) {
       ensure();
-      var list = candidates();
       var current = document.activeElement;
       var vertical = direction === "up" || direction === "down";
       // A column beside the rows ([data-side], the letters) is no part of them: only Left and Right go into it.
-      var others = list.filter(function (el) {
-        var side = vertical && el.closest("[data-side]");
-        return el !== current && (!side || side.contains(current));
+      var sides = vertical && scope ? Array.prototype.slice.call(scope.querySelectorAll("[data-side]")) : [];
+      var others = [];  // each measured once
+      near(current).forEach(function (el) {
+        if (sides.some(function (side) { return side.contains(el) && !side.contains(current); })) return;
+        var r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) others.push({ el: el, rect: r });
       });
-      var choose = function (els) {
-        return pick(current.getBoundingClientRect(), els.map(function (el) { return el.getBoundingClientRect(); }), direction);
-      };
+      var from = current.getBoundingClientRect();
+      var choose = function (list) { return pick(from, list.map(function (o) { return o.rect; }), direction); };
       // Up and Down go through all of a scrolled box before leaving it: a section scrolled out of sight is farther
       // on the screen than the bar above the box, which stays in place.
       var box = vertical ? scrollBox(current) : null;
       if (box) {
-        var inside = others.filter(function (el) { return box.contains(el); });
+        var inside = others.filter(function (o) { return box.contains(o.el); });
         var next = choose(inside);
-        if (next >= 0) { place(inside[next]); return true; }
+        if (next >= 0) { place(inside[next].el); return true; }
       }
       var index = choose(others);
       if (index < 0) return false;
-      place(others[index]);
+      place(others[index].el);
       return true;
     },
     activate: function () {

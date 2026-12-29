@@ -46,6 +46,7 @@
     b.setAttribute("data-id", d.id);
     var cover = element("span", "cover");
     var img = document.createElement("img");
+    img.decoding = "async"; // a row of pictures does not hold up the keys
     img.alt = "";
     img.src = S.api.coverUrl(d);
     if (d.cover_fill) img.className = "fill";
