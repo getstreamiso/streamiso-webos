@@ -17,6 +17,7 @@
   var trail = [];           // how to go back to the pages before this one (a person's), the last on top
   var album = { id: "", about: "" };  // what Wikipedia says of the CD shown
   var artUrl = "";          // the picture behind the page
+  var named = "";           // the disc whose name the page shows
   var marked = {};          // watched / favorite changed on this page: an answer asked for before still says the old
   var POLL_MS = 3000;
   var SCROLL_STEP = 360;
@@ -87,25 +88,32 @@
     img.src = url;
   }
 
+  // The logo, or the title when there is none or it cannot be shown. The place stays empty while the logo loads, not to
+  // show the title for a moment first; a title already there (a logo only the page's answer has) stays until then.
+  function drawName(d) {
+    var logo = S.$("dp-logo"), title = S.$("dp-title");
+    var url = d.logo ? S.api.mediaUrl(d.logo) : "";
+    title.textContent = d.title;
+    if (!url || logo.getAttribute("src") !== url) {
+      logo.hidden = true;
+      title.hidden = !!url && named !== d.id;
+      S.setPicture(logo, url, function () { logo.hidden = false; title.hidden = true; }, function () { title.hidden = false; });
+    }
+    named = d.id;
+  }
+
   function drawHero(d) {
     var cd = d.kind === "cd";
     S.$("dp-cover").className = cd ? "cd" : "";
     S.$("dp-hero").className = cd ? "cd" : "";
     var cover = S.$("dp-cover-img");
-    cover.src = S.api.coverUrl(d);
+    S.setPicture(cover, S.api.coverUrl(d));
     cover.className = d.cover_fill ? "fill" : "";
     var pct = d.resume && d.resume.pct;
     S.$("dp-progress").hidden = !pct;
     S.$("dp-progress").style.width = Math.max(3, Math.min(100, pct || 0)) + "%";
 
-    var logo = S.$("dp-logo");
-    logo.hidden = !d.logo;
-    S.$("dp-title").hidden = !!d.logo;
-    if (d.logo) {
-      logo.src = S.api.mediaUrl(d.logo);
-      logo.onerror = function () { logo.hidden = true; S.$("dp-title").hidden = false; };
-    }
-    S.$("dp-title").textContent = d.title;
+    drawName(d);
 
     var facts = S.$("dp-facts");
     facts.innerHTML = "";

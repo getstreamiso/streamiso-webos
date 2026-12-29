@@ -41,4 +41,16 @@ window.Streamiso = window.Streamiso || {};
     ctx.fillStyle = "rgba(0, 0, 0, .4)";
     ctx.fillRect(0, 0, w, h);
   };
+
+  // Gives an <img> of a page another picture. An <img> goes on showing the one it had until the new one has loaded: the
+  // last disc's name and cover showed for a moment on the next one's page. Here the old one goes at once. The same
+  // picture again changes nothing. onload and onerror (both optional) come for the last picture given only.
+  S.setPicture = function (img, url, onload, onerror) {
+    if (img.getAttribute("src") === url) return;
+    img.onload = img.onerror = null;
+    img.removeAttribute("src");
+    img.onload = onload || null;
+    img.onerror = onerror || null;
+    if (url) img.src = url;
+  };
 })(window.Streamiso);

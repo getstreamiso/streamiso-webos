@@ -550,6 +550,31 @@
       });
     },
 
+    // The next disc's page never shows the last one's name or cover while its own are on their way.
+    function pageNames() {
+      var logo = function () { return $("dp-logo"); };
+      var showsLogo = function (id) { return !logo().hidden && logo().naturalWidth > 0 && logo().src.indexOf(id) > 0; };
+      return post("/_mock/reset").then(function () { return post("/_mock/set", { logos: 1 }); })
+        .then(function () { return loadApp(); }).then(function () {
+          return until(function () { return doc().querySelector(".card:focus"); }, "the catalog");
+        }).then(function () { return toPage(DVD_RESUME); }).then(function () {
+          return until(function () { return showsLogo(DVD_RESUME); }, "the first disc's logo");
+        }).then(function () {
+          check("a disc with a logo shows it, not its title", $("dp-title").hidden);
+          return post("/_mock/set", { slow_covers: 0.7 });
+        }).then(function () { return press("back"); }).then(function () {
+          S().discPage.open(S().catalog.disc(DVD_PLAIN));
+          var cover = $("dp-cover-img");
+          check("another disc: the last one's logo is gone at once", logo().hidden && !logo().naturalWidth, [logo().hidden, logo().naturalWidth]);
+          check("and its cover", cover.src.indexOf(DVD_RESUME) < 0 && (!cover.naturalWidth || cover.complete), cover.src);
+          check("its title does not show for a moment either", $("dp-title").hidden);
+          return until(function () { return showsLogo(DVD_PLAIN); }, "the second disc's logo");
+        }).then(function () {
+          check("then its own logo", $("dp-title").hidden);
+          return post("/_mock/set", { slow_covers: 0, logos: 0 });
+        }).then(function () { return press("back"); });
+    },
+
     // A film's page: what the library knows at once, then its chapters, extras, people and details; OK on a
     // chapter plays from there, and leaving the disc comes back to the page.
     function discPage() {

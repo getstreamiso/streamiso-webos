@@ -217,7 +217,10 @@ def vlc_ready():
 
 
 def public_disc(disc):
-    return {k: v for k, v in disc.items() if k != "mock_tracks"}
+    out = {k: v for k, v in disc.items() if k != "mock_tracks"}
+    if state.get("logos") and disc["kind"] == "dvd":  # a picture with the disc's name
+        out["logo"] = "/api/cover/" + disc["id"] + "?v=1&logo=1"
+    return out
 
 
 def title(n, duration, chapters=None):
@@ -536,6 +539,7 @@ class Handler(BaseHTTPRequestHandler):
                     state.update({"qc_secret": None, "qc_authorized": False})
                     self.send_json(200, dict(self.login("quick_connect"), authorized=True))
             elif path.startswith("/api/cover/"):
+                time.sleep(state.get("slow_covers", 0))
                 disc = find(path.rsplit("/", 1)[1])
                 self.send_bytes(200, cover_svg(disc).encode(), "image/svg+xml") if disc else self.send_json(404, {"error": "no disc"})
             elif path == "/api/sessions/2":
