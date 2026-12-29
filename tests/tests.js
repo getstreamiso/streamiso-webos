@@ -132,7 +132,7 @@
 
   var tests = [
     function pickGeometry() {
-      var pick = function (from, rects, dir, fromStart) { return window.__pick(from, rects, dir, fromStart); };
+      var pick = function (from, rects, dir) { return window.__pick(from, rects, dir); };
       var r = function (l, t, w, h) { return { left: l, top: t, right: l + w, bottom: t + h }; };
       var grid = [r(0, 0, 100, 100), r(120, 0, 100, 100), r(240, 0, 100, 100), r(0, 120, 100, 100), r(120, 120, 100, 100), r(240, 120, 100, 100)];
       check("down goes to the card right below", pick(grid[1], grid, "down") === 4);
@@ -143,7 +143,14 @@
         pick(r(0, 0, 100, 100), [r(300, 110, 100, 100), r(0, 160, 100, 100)], "down") === 1);
       check("down reaches a shorter last row", pick(grid[5], [r(0, 240, 100, 100)], "down") === 0);
       check("down from a wide field reaches the first button under it",
-        pick(r(0, 0, 1000, 60), [r(0, 100, 300, 60), r(320, 100, 130, 60)], "down", true) === 0);
+        pick(r(0, 0, 1000, 60), [r(0, 100, 300, 60), r(320, 100, 130, 60)], "down") === 0);
+      var wide = [r(0, 0, 560, 315), r(586, 0, 560, 315)];
+      var cards = [r(0, 400, 232, 348), r(254, 400, 232, 348), r(508, 400, 232, 348), r(762, 400, 232, 348)];
+      check("down from the first wide card reaches the first card", pick(wide[0], cards, "down") === 0, pick(wide[0], cards, "down"));
+      check("down goes to a shorter row, not to the longer one after it",
+        pick(cards[3], [r(0, 800, 232, 348), r(0, 1200, 232, 348), r(762, 1200, 232, 348)], "down") === 0);
+      check("up from the first card returns to it", pick(cards[0], wide, "up") === 0);
+      check("down from the second wide card, and up again, returns to it", pick(cards[pick(wide[1], cards, "down")], wide, "up") === 1);
     },
 
     function catalog() {
@@ -195,28 +202,30 @@
       });
     },
 
-    // Up from any card stays in the library while there is a row above, also when that row is scrolled out of sight
-    // or has no card in line: the bar comes only after the first row.
-    function upThroughSections() {
-      var wrong = [], tried = 0;
+    // Up and Down from any card go to the row beside it: also when it is scrolled out of sight, or has fewer cards
+    // than this one. The bar above comes only after the first row.
+    function rowByRow() {
+      var wrong = [], tried = 0, tops = [];
+      var top = function (el) { return Math.round(el.getBoundingClientRect().top + $("catalog-scroll").scrollTop); };
+      var rowOf = function (el) { return el.closest("#catalog-list") ? tops.indexOf(top(el)) : -1; };
       return toCatalog().then(function () {
-        var cards = Array.prototype.slice.call(doc().querySelectorAll("#catalog-list .card"));
-        var top = function (el) { return el.getBoundingClientRect().top; };
-        return cards.reduce(function (p, card) {
-          return p.then(function () {
-            if (top(card) - top(cards[0]) < 10) return null;  // the first row
-            S().focus.focus(cards[cards.length - 1]);  // the page scrolled down, so the card's row is the first in sight
-            S().focus.focus(card);
-            tried++;
-            return press("up").then(function () {
-              if (!active().closest("#catalog-list") || top(active()) >= top(card)) {
-                wrong.push([card.getAttribute("data-id") || "group", active().getAttribute("data-tab") || active().id]);
-              }
-            });
+        var cards = Array.prototype.slice.call(doc().querySelectorAll("#catalog-list .card, #catalog-list .coll"));
+        cards.forEach(function (c) { if (tops.indexOf(top(c)) < 0) tops.push(top(c)); });
+        tops.sort(function (a, b) { return a - b; });
+        var from = function (card, key, start, want) {
+          S().focus.focus(start);  // the page scrolled to one end, so the row beside the card's may be out of sight
+          S().focus.focus(card);
+          tried++;
+          return press(key).then(function () {
+            if (rowOf(active()) !== want) wrong.push([key, rowOf(card), card.getAttribute("data-id") || "group", rowOf(active())]);
           });
+        };
+        return cards.reduce(function (p, card) {
+          return p.then(function () { return from(card, "up", cards[cards.length - 1], rowOf(card) - 1); })
+            .then(function () { return rowOf(card) < tops.length - 1 ? from(card, "down", cards[0], rowOf(card) + 1) : null; });
         }, Promise.resolve());
       }).then(function () {
-        check("up from each card reaches the row above, not the bar", tried > 5 && !wrong.length, [tried, wrong]);
+        check("up and down from each card reach the row beside it", tops.length > 3 && tried > 20 && !wrong.length, [tops.length, tried, wrong]);
       });
     },
 

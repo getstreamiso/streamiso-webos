@@ -501,15 +501,6 @@
     });
   }
 
-  // Down from the header goes to the cards, not to the letters right under its last buttons.
-  function downToCards() {
-    var letters = S.$("catalog-letters").querySelectorAll("[data-focusable]");
-    var i;
-    for (i = 0; i < letters.length; i++) letters[i].removeAttribute("data-focusable");
-    S.focus.move("down");
-    for (i = 0; i < letters.length; i++) letters[i].setAttribute("data-focusable", "");
-  }
-
   // The first card of the DVDs and CDs under a letter gets the focus (and comes into view).
   function jumpTo(l) {
     var card = S.$("catalog-list").querySelector(".grid.kind .card" + selector("data-letter", l) + ":not(.in-group)");
@@ -769,7 +760,6 @@
         if (openKey) closeSeason();
         else S.tv.exit();
       } else if (name === "enter") S.focus.activate();
-      else if (name === "down" && S.$("catalog-head").contains(document.activeElement)) downToCards();
       else if (name === "left" || name === "right" || name === "up" || name === "down") S.focus.move(name);
     }
   };

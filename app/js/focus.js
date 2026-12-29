@@ -19,29 +19,34 @@
     return list.concat(Array.prototype.slice.call(scope.querySelectorAll("[data-focusable]")).filter(isVisible));
   }
 
-  // Picks the best rectangle in a direction, or -1. The nearest row or column wins first, then the one most
-  // in line: pressing Down reaches the card right below, not a closer one off to the side. fromStart: going up
-  // or down from a text field, the row is read from its start, so Down from a field reaches the first button
-  // under it (Save), not the one under its middle.
-  function pick(from, rects, direction, fromStart) {
-    var best = -1, bestScore = Infinity;
+  // Picks the best rectangle in a direction, or -1. Up and Down go to the nearest row, however few things it has, and
+  // in it to the one most in line. Things line up by where they start, as a row is read: under something wide (a
+  // collection, a text field) comes the first thing below it, not the one below its middle.
+  function pick(from, rects, direction) {
     var vertical = direction === "up" || direction === "down";
-    var sign = direction === "down" || direction === "right" ? 1 : -1;
-    rects.forEach(function (r, i) {
-      var gap = sign > 0
-        ? (vertical ? r.top - from.bottom : r.left - from.right)
-        : (vertical ? from.top - r.bottom : from.left - r.right);
-      // Rectangles may overlap a little, so a small negative gap still counts as "in that direction".
-      if (gap < -8) return;
-      var overlap = vertical
-        ? Math.min(from.right, r.right) - Math.max(from.left, r.left)
+    var gaps = rects.map(function (r) {
+      return direction === "down" ? r.top - from.bottom : direction === "up" ? from.top - r.bottom
+        : direction === "right" ? r.left - from.right : from.left - r.right;
+    });
+    var overlap = function (r) {
+      return vertical ? Math.min(from.right, r.right) - Math.max(from.left, r.left)
         : Math.min(from.bottom, r.bottom) - Math.max(from.top, r.top);
+    };
+    var nearest = -1;
+    var inWay = rects.map(function (r, i) {
+      // Rectangles may overlap a little, so a small negative gap still counts as "in that direction".
       // Left and Right never leave the row, so the end of a row is the end of the movement.
-      if (!vertical && overlap <= 0) return;
-      var fromCenter = vertical ? (from.left + from.right) / 2 : (from.top + from.bottom) / 2;
-      var center = vertical ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2;
-      var offset = vertical && fromStart ? Math.abs(r.left - from.left) : Math.abs(center - fromCenter);
-      var score = Math.max(gap, 0) * 4 + offset + (overlap > 0 ? 0 : 2000);
+      var ok = gaps[i] >= -8 && (vertical || overlap(r) > 0);
+      if (ok && (nearest < 0 || gaps[i] < gaps[nearest])) nearest = i;
+      return ok;
+    });
+    var best = -1, bestScore = Infinity;
+    rects.forEach(function (r, i) {
+      if (!inWay[i]) return;
+      // the nearest row: what is beside the nearest thing
+      if (vertical && (r.top >= rects[nearest].bottom || r.bottom <= rects[nearest].top)) return;
+      var offset = vertical ? Math.abs(r.left - from.left) : Math.abs((r.top + r.bottom) - (from.top + from.bottom)) / 2;
+      var score = Math.max(gaps[i], 0) * 4 + offset + (overlap(r) > 0 ? 0 : 2000);
       if (score < bestScore) { bestScore = score; best = i; }
     });
     return best;
@@ -123,14 +128,18 @@
       ensure();
       var list = candidates();
       var current = document.activeElement;
-      var others = list.filter(function (el) { return el !== current; });
+      var vertical = direction === "up" || direction === "down";
+      // A column beside the rows ([data-side], the letters) is no part of them: only Left and Right go into it.
+      var others = list.filter(function (el) {
+        var side = vertical && el.closest("[data-side]");
+        return el !== current && (!side || side.contains(current));
+      });
       var choose = function (els) {
-        return pick(current.getBoundingClientRect(), els.map(function (el) { return el.getBoundingClientRect(); }), direction,
-          current.classList.contains("field"));
+        return pick(current.getBoundingClientRect(), els.map(function (el) { return el.getBoundingClientRect(); }), direction);
       };
       // Up and Down go through all of a scrolled box before leaving it: a section scrolled out of sight is farther
       // on the screen than the bar above the box, which stays in place.
-      var box = direction === "up" || direction === "down" ? scrollBox(current) : null;
+      var box = vertical ? scrollBox(current) : null;
       if (box) {
         var inside = others.filter(function (el) { return box.contains(el); });
         var next = choose(inside);
