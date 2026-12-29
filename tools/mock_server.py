@@ -468,7 +468,7 @@ class Handler(BaseHTTPRequestHandler):
             return False
         if self.token() in tokens:
             return False
-        if path.startswith("/api/cover/") and re.search(r"[?&]t=" + MEDIA_TOKEN + r"(&|$)", self.path):
+        if path.startswith("/api/cover/") and re.search(r"[?&]t=" + MEDIA_TOKEN + r"(\.\d+)?(&|$)", self.path):
             return False
         log.append({"action": "refused", "value": path})
         self.send_json(401, {"error": "Log in first", "code": "login_required"})
@@ -494,7 +494,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, dict(USER, lang=state["user_lang"]))
             elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
-                self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
+                media = MEDIA_TOKEN
+                if state.get("renew_media"):  # a new one at each answer, as a server may give
+                    state["renew_media"] += 1
+                    media += ".%d" % state["renew_media"]
+                self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": media,
                                      "media_dir": "/media", "tmdb": False, "playing": playing,
                                      "libraries": LIBRARIES + [dict(LIBRARIES[0], name="Library number %d" % (n + 1), id="more%d" % n)
                                                                for n in range(state["more_libraries"])],
