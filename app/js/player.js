@@ -573,10 +573,12 @@
     var cover = info.cover ? S.api.mediaUrl(info.cover) : S.api.coverUrl(disc);
     var art = S$("splash-art");
     if (art.getAttribute("src") !== cover) {
-      art.onload = function () { S$("loading").classList.add("has-art"); };
+      art.onload = function () {
+        S.drawBlurred(S$("splash-bg"), art);
+        S$("loading").classList.add("has-art");
+      };
       art.onerror = function () { S$("loading").classList.remove("has-art"); };
       art.src = cover;
-      S$("splash-bg").style.backgroundImage = "url(\"" + cover.replace(/"/g, "%22") + "\")";
     }
     var fill = info.cover_fill !== undefined ? info.cover_fill : disc.cover_fill;
     art.className = fill ? "fill" : "";
@@ -996,6 +998,8 @@
       audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, panel: false
     };
     document.body.classList.toggle("cd-mode", session.kind === "cd");
+    S$("splash-art").removeAttribute("src");  // the last disc's cover does not show meanwhile
+    S$("loading").classList.remove("has-art");
     fillSplash(disc, start && start.mix ? { name: start.name } : null);
     showLoading("");
     S.focus.setScope(S$("sink"));

@@ -772,6 +772,11 @@
         check("and its cover", $("splash-art").src.indexOf("/api/cover/" + DVD_RESUME) >= 0, $("splash-art").src);
         check("and the steps of the opening", /now|done/.test($("splash-steps").children[0].className), $("splash-steps").children[0].className);
         check("the sink has the focus while loading", active().id === "sink", active().id);
+        return until(function () { return $("loading").classList.contains("has-art"); }, "the cover", 2000);
+      }).then(function () {
+        check("the cover blurred behind is ready with it, and without a filter: a TV took long to show one",
+          win().getComputedStyle($("splash-bg")).filter === "none" &&
+          $("splash-bg").getContext("2d").getImageData(96, 54, 1, 1).data[3] === 255);
         return until(function () { return !shown("loading"); }, "the disc to start");
       }).then(actions).then(function (log) {
         var names = log.map(function (e) { return e.action; }).filter(function (a) { return a !== "nav"; });
