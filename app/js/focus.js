@@ -47,7 +47,7 @@
     return best;
   }
 
-  // Scrolls a row of a disc's page ([data-hscroll]) sideways just enough to show the element.
+  // Scrolls a row of a disc's page, or the library's tabs ([data-hscroll]), sideways just enough to show the element.
   function revealAcross(el) {
     var row = el.parentElement;
     while (row && !row.hasAttribute("data-hscroll")) row = row.parentElement;
@@ -96,6 +96,7 @@
 
   S.focus = {
     pick: pick,
+    reveal: reveal,
     ensure: ensure,
     // Makes a scope active, focusing target if given, otherwise the first thing in it.
     setScope: function (el, target) {

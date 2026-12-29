@@ -384,12 +384,34 @@
       });
     },
 
+    // A DVD with its menus in one language still says which, and it can be chosen.
+    function menuLanguage() {
+      return toCatalog().then(function () { return toPage(DVD_PLAIN); }).then(function () {
+        return until(function () { return key("lang:menu"); }, "the menus' language");
+      }).then(function () {
+        S().focus.focus(key("lang:menu"));
+        return press("enter");
+      }).then(function () {
+        var names = Array.prototype.map.call($("dialog-buttons").children, function (b) { return b.textContent; });
+        check("the menus' only language is listed", names.length === 2 && names[1] === "English", names);
+        return pressAll(["down", "enter"]);
+      }).then(function () {
+        return sleep(200);
+      }).then(actions).then(function (log) {
+        check("and kept when chosen", hasAction(log, "langs", { menu: "en", audio: "", subtitles: "", id: DVD_PLAIN }), log);
+      });
+    },
+
     // The favorites, then a tab for each library, as on the web page; the tab chosen is kept.
     function tabs() {
       var labels = function () {
         return Array.prototype.map.call(doc().querySelectorAll("#catalog-tabs .tab"), function (b) { return b.textContent; });
       };
       var tab = function (k) { return doc().querySelector('#catalog-tabs [data-tab="' + k + '"]'); };
+      var inBar = function (el) {
+        var r = el.getBoundingClientRect(), b = $("catalog-tabs").getBoundingClientRect();
+        return r.left >= b.left && r.right <= b.right;
+      };
       var cards = function () { return Array.prototype.map.call(doc().querySelectorAll("#catalog-list .card[data-id]"), function (c) { return c.getAttribute("data-id"); }); };
       return toCatalog().then(function () {
         check("a tab for everything, the favorites and each library", JSON.stringify(labels()) === '["All","Favorites","Playlists","Everything","Films","Series","Music"]', labels());
@@ -426,6 +448,30 @@
         return until(function () { return doc().querySelector(".card:focus"); }, "the library");
       }).then(function () {
         check("a library gone gives way to the first", S().catalog.tab() === "library:Everything");
+        // more libraries than fit: the bar follows the focus, and keeps the tab shown in sight
+        return post("/_mock/set", { more_libraries: 8 });
+      }).then(function () {
+        return loadApp(undefined, undefined, { "streamiso.tab": "library:Everything" });
+      }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        check("eight more libraries do not fit", !inBar(tab("library:Library number 8")));
+        S().focus.focus(tab("library:Music"));
+        return pressAll(["right", "right", "right", "right", "right", "right", "right", "right"]);
+      }).then(function () {
+        check("Right reaches the last library, in sight", active() === tab("library:Library number 8") && inBar(active()), active().textContent);
+        return press("enter");
+      }).then(function () {
+        check("chosen, it stays in sight", tab("library:Library number 8").classList.contains("on") && inBar(tab("library:Library number 8")));
+        S().focus.focus(tab("library:Library number 8"));
+        return pressAll(["left", "left", "left", "left", "left", "left", "left", "left", "left", "left", "left", "left", "left", "left"]);
+      }).then(function () {
+        check("Left goes back to the first tab, in sight", active() === tab("all") && inBar(active()), active().textContent);
+        return loadApp(undefined, undefined, { "streamiso.tab": "library:Library number 8" });
+      }).then(function () {
+        return until(function () { return tab("library:Library number 8"); }, "the library");
+      }).then(function () {
+        check("the app opens with the tab kept in sight", inBar(tab("library:Library number 8")));
       });
     },
 
