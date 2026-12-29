@@ -199,7 +199,7 @@
   }
 
   function renderTabs() {
-    var bar = S.$("catalog-tabs");
+    var bar = S.$("catalog-tabs"), at = bar.scrollLeft;
     bar.innerHTML = "";
     var shown = activeTab();
     tabs().forEach(function (tab) {
@@ -212,6 +212,10 @@
       b.addEventListener("click", function () { chooseTab(tab.key); });
       bar.appendChild(b);
     });
+    // more tabs than fit: where the bar was, with the tab shown in sight
+    bar.scrollLeft = at;
+    var on = bar.querySelector(".tab.on");
+    if (on) S.focus.reveal(on);
   }
 
   // Shows a tab; the focus stays on it, to choose another.

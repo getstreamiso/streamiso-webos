@@ -347,7 +347,7 @@
 
   // The menu, audio and subtitle languages the disc opens with, for this account, as on the web page: the default
   // (the settings', or the disc's own) or one the disc has. A choice shows only when the disc has more than one
-  // language for it (subtitles: any). OK on one lists its languages; the one chosen is kept at once.
+  // language for it (menus and subtitles: any, so a DVD with its menus in one says which). OK on one lists its languages; the one chosen is kept at once.
   function drawLangs(list, d, main) {
     var dvd = d.dvd, chosen = d.langs, defaults = d.default_langs || { menu: "", audio: "", subtitles: "" };
     if (!chosen) return;
@@ -363,7 +363,7 @@
     var named = function (code) { return code === "" ? S.t("dp.langByDisc") : code === "off" ? S.t("dp.subsOff") : langName(code); };
     var dflt = function (field) { return S.t("dp.langDefault", { lang: named(defaults[field]) }); };
     var choices = [];
-    if (menus.length > 1) choices.push(["menu", S.t("dp.menuLang"), menus]);
+    if (menus.length) choices.push(["menu", S.t("dp.menuLang"), menus]);
     if ((main.audio || []).length > 1) choices.push(["audio", S.t("dp.audio"), audio]);
     if ((main.subtitles || []).length > 0) choices.push(["subtitles", S.t("dp.subtitles"), ["off"].concat(subs)]);
     if (!choices.length) return;

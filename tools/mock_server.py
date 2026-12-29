@@ -188,6 +188,7 @@ def reset():
                   "busy": False,
                   # the opening and credits found in the film (the "segments" task), as its status says them
                   "skip": None,
+                  "more_libraries": 0,  # empty libraries added after the others, for more tabs than fit
                   # watching together: someone else (Bia) opened the disc, and whether the TV may control it
                   "others": False, "no_control": False, "together": False, "everyone": True, "control_users": []})
     del chat[:]
@@ -253,7 +254,7 @@ def detail(disc):
         titles = [title(1, 5400, [0, 900, 1800, 2700])]
         thumbs = {}
     out["dvd"] = {"titles": titles, "main": 4 if episodes else 1, "episodes": episodes, "thumbs": thumbs,
-                  "thumbs_pending": 0, "menu_languages": ["en", "pt"]}
+                  "thumbs_pending": 0, "menu_languages": ["en"] if disc["id"] == "d00000000002" else ["en", "pt"]}
     out["langs"] = langs.get(disc["id"], {"menu": "", "audio": "", "subtitles": ""})
     out["default_langs"] = {"menu": "", "audio": "pt", "subtitles": ""}
     return out
@@ -494,7 +495,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/discs":
                 playing = state["disc"]["id"] if state["disc"] else None
                 self.send_json(200, {"discs": [public_disc(d) for d in DISCS], "genres": [], "media_token": MEDIA_TOKEN,
-                                     "media_dir": "/media", "tmdb": False, "playing": playing, "libraries": LIBRARIES,
+                                     "media_dir": "/media", "tmdb": False, "playing": playing,
+                                     "libraries": LIBRARIES + [dict(LIBRARIES[0], name="Library number %d" % (n + 1), id="more%d" % n)
+                                                               for n in range(state["more_libraries"])],
                                      "because": state.get("because", [])})
             elif path == "/api/artist":
                 name = unquote((re.search(r"[?&]name=([^&]*)", self.path) or [None, ""])[1])
