@@ -71,6 +71,8 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #catalog-head { position: absolute; left: 0; top: 0; width: 1920px; height: 130px; padding: 28px 70px; display: flex; align-items: center; background: #0c0f13; z-index: 2; }
 /* The library's tabs: the one shown in gold, as on the web page. */
 #catalog-tabs { flex: 1; min-width: 0; display: flex; align-items: center; margin: 0 30px; padding: 10px; overflow: hidden; }
+/* room for the last one's focus ring: older engines scroll no further than the tabs, without the padding */
+#catalog-tabs:after { content: ""; flex: none; width: 10px; height: 1px; }
 #catalog-tabs .tab { margin-right: 14px; padding: 12px 26px; background: none; color: #a4b0bd; }
 #catalog-tabs .tab.on { color: #ffc83d; box-shadow: inset 0 -4px 0 #ffc83d; border-radius: 12px 12px 4px 4px; }
 #catalog-tabs .tab:focus { background: #ffc83d; color: #14171b; box-shadow: 0 0 0 5px #fff; border-radius: 12px; }
@@ -115,6 +117,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 /* The collections, above the library's other rows: wide cards over a picture of theirs, the covers of the first films
    at the right, in one row that moves sideways with the focus */
 .coll-row { display: flex; margin: -14px -14px 12px; padding: 14px; overflow: hidden; }
+.coll-row:after { content: ""; flex: none; width: 14px; }  /* as in .shelf */
 .coll { position: relative; display: block; flex: none; width: 560px; height: 315px; margin: 0 26px 0 0; padding: 0; overflow: hidden; color: #fff; font: inherit; text-align: left; background: #1c2229; border: 0; border-radius: 16px; }
 .coll:focus { box-shadow: 0 0 0 6px #ffc83d, 0 0 0 10px #fff; }
 .coll-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
