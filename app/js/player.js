@@ -620,7 +620,7 @@
 
   function buildCd(info) {
     // an <img> sends no login: the cover carries the media token
-    S$("cd-cover").src = info.cover ? S.api.mediaUrl(info.cover) : S.api.coverUrl(session.disc);
+    S.setPicture(S$("cd-cover"), info.cover ? S.api.mediaUrl(info.cover) : S.api.coverUrl(session.disc));
     S$("cd-title").textContent = info.title || "";
     S$("cd-artist").textContent = info.artist || "";
     var list = S$("cd-tracks");
