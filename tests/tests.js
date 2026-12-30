@@ -2241,6 +2241,24 @@
         return until(function () { return shown("osd") && /Only who controls/.test($("osd").textContent); }, "the refusal");
       }).then(function () {
         check("a command the TV may not give says why", true);
+        return press("info");
+      }).then(function () { return sleep(400); }).then(function () {
+        check("the bar's disc buttons are off, and the others are not", $("bar").classList.contains("locked") &&
+          win().getComputedStyle($("btn-toggle")).opacity === "0.35" && win().getComputedStyle($("btn-together")).opacity === "1");
+        return clearLog();
+      }).then(function () { return press("enter"); }).then(function () { return sleep(300); }).then(actions).then(function (log) {
+        check("and OK on one sends nothing", !hasAction(log, "toggle"), log);
+        S().focus.focus($("btn-together"));
+        return press("enter");
+      }).then(function () {
+        check("who did not open the session does not decide who controls it", shown("together") && !doc().querySelector('#together [data-key="everyone"]'));
+        return press("back");
+      }).then(function () {
+        return post("/_mock/set", { no_control: false });
+      }).then(function () {
+        return until(function () { return !$("bar").classList.contains("locked"); }, "the buttons on again", 3000);
+      }).then(function () {
+        check("the buttons are back as soon as the TV may control it", true);
         return clearLog().then(function () { return press("stop"); });
       }).then(function () {
         return until(function () { return S().currentScreen() === "catalog"; }, "the library");

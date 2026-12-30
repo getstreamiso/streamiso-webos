@@ -552,7 +552,7 @@ class Handler(BaseHTTPRequestHandler):
                 after = int((re.search(r"[?&]after=(\d+)", self.path) or [None, "0"])[1])
                 group = dict(session_view(), control={"everyone": state["everyone"] and not state["no_control"],
                                                       "users": [BIA for uid in state["control_users"] if uid == BIA["id"]]},
-                             can_control=not state["no_control"], can_switch=not state["others"],
+                             can_control=not state["no_control"], can_set_control=not state["others"], can_switch=not state["others"],
                              messages=[m for m in chat if m["id"] > after],
                              last=chat[-1]["id"] if chat else 0, reactions=REACTIONS)
                 self.send_json(200, group)
