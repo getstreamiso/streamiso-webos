@@ -145,8 +145,10 @@ A TV that stays at home does not need any of this: the home address is enough.
 
 ## Releases
 
-Push a tag such as `v0.2.0`. GitHub Actions runs the tests, puts that version in the app, builds the `.ipk` and publishes
-it as a release.
+Raise the version in `app/appinfo.json` and `app/js/util.js` with a pull request. Once it is merged, a draft with the
+changes appears in the repository's Releases. Publishing it makes the tag: GitHub Actions runs the tests, builds the
+`.ipk` and attaches it to the release. [RELEASING.md](https://github.com/getstreamiso/.github/blob/master/RELEASING.md)
+has the whole of it.
 
 ## Development
 
