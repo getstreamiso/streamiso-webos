@@ -4,7 +4,7 @@ window.Streamiso = window.Streamiso || {};
 (function (S) {
   "use strict";
 
-  S.version = "0.5.2";
+  S.version = "0.5.3";
 
   S.$ = function (id) { return document.getElementById(id); };
 

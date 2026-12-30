@@ -54,7 +54,8 @@ the TV's network (from `webapis.network.getIp()`) for `GET /api/info` on port 80
 
 | Where | Arrows and OK | Back |
 |---|---|---|
-| Catalog | Move; OK on a tab shows that library, on a disc opens its page, on one of Watching now joins its session | Leave the app |
+| Catalog | Move; OK on a tab shows that library, on a disc opens its page, on one of Watching now joins its session | Go up to the bar, on the tab shown; Down returns to the card |
+| The catalog's bar | Move; OK chooses | Leave the app |
 | A season open in the grid | Move and open | Close the season (the focus back on its card) |
 | A disc's page | Move along the buttons and rows; OK plays (a chapter, an episode, an extra, a CD's track), marks, chooses a language or opens a person, or a CD's artist, decade, genre or another CD of the artist | Return to where it was opened from (the library, another page) |
 | A person's page | Move along their discs; OK opens one's page | Return to the disc's page it was opened from |

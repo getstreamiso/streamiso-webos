@@ -87,8 +87,9 @@
     onPlay(first, false, S.music.start(page.by, page.value, radio));
   }
 
-  // again: the id of what had the focus (a disc's, or a button's), when coming back to the page.
-  function show(by, value, back, again) {
+  // again: the id of what had the focus (a disc's, or a button's), when coming back to the page;
+  // top: how far down the page was.
+  function show(by, value, back, again, top) {
     shown = { by: by, value: value, back: back };
     var mine = ++opening;
     var discs = discsOf(by, value);
@@ -112,10 +113,12 @@
       var under = by === "artist" ? String(d.year || "") : d.artist || String(d.year || "");
       grid.appendChild(S.person.card(d, under, function () {
         opening++;
-        S.discPage.openFrom(d, function () { show(by, value, back, d.id); });
+        var top = S.$("mp-scroll").scrollTop;
+        S.discPage.openFrom(d, function () { show(by, value, back, d.id, top); });
       }));
     });
     var target = again && (S.$(again) || grid.querySelector('[data-id="' + String(again).replace(/["\\]/g, "\\$&") + '"]'));
+    if (target) S.$("mp-scroll").scrollTop = top || 0;
     S.focus.setScope(S.$("music"), target || (cds ? S.$("mp-mix") : grid.firstChild));
     if (by !== "artist") return;
     // without an answer, the page still has their albums

@@ -51,6 +51,7 @@
     img.src = S.api.coverUrl(d);
     if (d.cover_fill) img.className = "fill";
     cover.appendChild(img);
+    S.marks(cover, d);
     b.appendChild(cover);
     b.appendChild(element("span", "card-title", d.title));
     b.appendChild(element("span", "card-resume", role));
@@ -69,7 +70,7 @@
     S.$("ps-in").hidden = true;
   }
 
-  function draw(p, id, back, again) {
+  function draw(p, id, back, again, top) {
     clear(p.name);
     if (p.photo) {
       var img = S.$("ps-img");
@@ -88,16 +89,18 @@
       if (!d) return;
       grid.appendChild(card(d, roleText(x), function () {
         opening++;
-        S.discPage.openFrom(d, function () { show(id, back, x.id); });
+        var top = S.$("ps-scroll").scrollTop;
+        S.discPage.openFrom(d, function () { show(id, back, x.id, top); });
       }));
     });
     S.$("ps-in").hidden = !grid.firstChild;
     var target = again && grid.querySelector('[data-id="' + String(again).replace(/["\\]/g, "\\$&") + '"]');
+    if (target) S.$("ps-scroll").scrollTop = top;
     S.focus.setScope(S.$("person"), target || grid.firstChild || null);
   }
 
-  // again: the disc whose card had the focus, when coming back to the page.
-  function show(id, back, again) {
+  // again: the disc whose card had the focus, when coming back to the page; top: how far down the page was.
+  function show(id, back, again, top) {
     onBack = back;
     var mine = ++opening;
     S.show("person");
@@ -105,7 +108,7 @@
     clear("");
     S.focus.setScope(S.$("person"));
     S.api.person(id).then(function (p) {
-      if (mine === opening) draw(p, id, back, again);
+      if (mine === opening) draw(p, id, back, again, top);
     }, function (err) {
       if (mine !== opening) return;
       if (err.status === 401 && S.api.loginEnded) { S.app.loginAgain(); return; }

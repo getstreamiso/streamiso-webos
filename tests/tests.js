@@ -198,7 +198,10 @@
         S().tv.exited = false;
         return press("back");
       }).then(function () {
-        check("Back in the catalog exits the app", S().tv.exited === true);
+        check("Back in the catalog goes to the bar", active().classList.contains("tab") && active().classList.contains("on") && !S().tv.exited);
+        return press("back");
+      }).then(function () {
+        check("Back on the bar exits the app", S().tv.exited === true);
       });
     },
 
@@ -2380,6 +2383,84 @@
         var z = Array.prototype.filter.call(doc().querySelectorAll("#catalog-letters .letter"), function (b) { return b.textContent === "Z"; })[0];
         z.click();
         check("a letter goes to its first card, built or not", active().getAttribute("data-letter") === "Z", active().textContent);
+        return post("/_mock/reset");
+      });
+    },
+
+    // Coming back from a disc, a page is where it was left: a collection's, and the library even when the disc is not
+    // where it was (watched for a while, it is in Continue; watched to its end, it is hidden).
+    function samePlace() {
+      var all, last, top, near;
+      var scroll = function (id) { return $(id).scrollTop; };
+      var inSight = function () { var r = active().getBoundingClientRect(); return r.top >= 0 && r.bottom <= 1080; };
+      return post("/_mock/reset").then(function () { return post("/_mock/big-library"); }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        all = S().catalog.discs().filter(function (d) { return d.kind === "dvd" && !d.resume && !S().catalog.groupOf(d); }).slice(-40);
+        return post("/_mock/collection", { ids: all.map(function (d) { return d.id; }), collection: { key: "name:long", name: "Long" } });
+      }).then(function () {
+        return post("/api/disc/" + all[0].id + "/watched", { watched: true });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".coll"); }, "the collection's card");
+      }).then(function () {
+        S().focus.focus(doc().querySelector(".coll"));
+        return press("enter");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "collection"; }, "the collection's page");
+      }).then(function () {
+        var seen = $("cp-discs").querySelectorAll(".seen");
+        check("a collection's page marks the watched discs on their covers", seen.length === S().catalog.discs().filter(function (d) {
+          return d.watched && d.collection && d.collection.key === "name:long"; }).length && seen.length > 0 && seen[0].textContent === "Watched", seen.length);
+        return pressAll(["down", "down", "down", "down", "up"]);
+      }).then(function () {
+        last = cardId();
+        top = scroll("cp-scroll");
+        return press("enter");
+      }).then(function () { return until(onPlay, "the disc's page"); }).then(function () { return press("back"); }).then(function () {
+        return until(function () { return S().currentScreen() === "collection"; }, "the collection again");
+      }).then(function () {
+        check("Back to a collection: the same place", top > 0 && scroll("cp-scroll") === top && cardId() === last, [top, scroll("cp-scroll"), last, cardId()]);
+        return press("back");
+      }).then(function () {
+        return until(function () { return S().currentScreen() === "catalog" && doc().querySelector(".coll:focus"); }, "the library");
+      }).then(function () {
+        S().focus.focus($("catalog-list").querySelector(".grid.kind " + '.card[data-id="' + all[20].id + '"]') || (function () { throw new Error("no card"); })());
+        near = active().nextElementSibling.getAttribute("data-id");
+        top = scroll("catalog-scroll");
+        return press("enter");
+      }).then(function () { return until(onPlay, "the disc's page"); }).then(function () {
+        return post("/_mock/resume", { id: all[20].id, time: 600 });
+      }).then(function () { return press("back"); }).then(function () {
+        return until(function () { return /Continue at/.test(discCard(all[20].id).textContent) && !doc().querySelector('.grid.kind [data-id="' + all[20].id + '"]'); }, "the disc in Continue");
+      }).then(function () {
+        check("a disc now in Continue: the library stays where it was, on the next card", cardId() === near && inSight() && scroll("catalog-scroll") > 0,
+          [near, cardId(), top, scroll("catalog-scroll")]);
+        return post("/_mock/reset");
+      });
+    },
+
+    // Back from far down the library goes to the bar at once, and Down returns to the same card and place.
+    function backToTheBar() {
+      var card, top;
+      return post("/_mock/reset").then(function () { return post("/_mock/big-library"); }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus"); }, "the library");
+      }).then(function () {
+        return pressAll(["down", "down", "down", "down", "down", "down", "down", "down", "right"]);
+      }).then(function () {
+        S().tv.exited = false;
+        card = active();
+        top = $("catalog-scroll").scrollTop;
+        return press("back");
+      }).then(function () {
+        check("Back goes to the tab shown, with the library at its top", top > 0 && $("catalog-scroll").scrollTop === 0 &&
+          active() === doc().querySelector("#catalog-tabs .tab.on") && !S().tv.exited, [top, $("catalog-scroll").scrollTop]);
+        return pressAll(["right", "down"]);
+      }).then(function () {
+        check("Down returns to the card and the place", active() === card && $("catalog-scroll").scrollTop === top, [top, $("catalog-scroll").scrollTop]);
+        return pressAll(["back", "right", "enter"]);
+      }).then(function () { return press("down"); }).then(function () {
+        check("after another tab is chosen, Down goes to its first cards", !$("catalog-head").contains(active()) && $("catalog-scroll").scrollTop < 400,
+          $("catalog-scroll").scrollTop);
         return post("/_mock/reset");
       });
     },

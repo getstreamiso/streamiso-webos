@@ -89,6 +89,10 @@
     var backdrop = backdropOf(c);
     b.appendChild(picture("coll-bg" + (backdrop ? "" : " dim"), backdrop || S.api.coverUrl(c.films[0])));
     b.appendChild(element("span", "coll-shade"));
+    // all of it watched, as a season's card says; some of it, in the words under its name
+    if (c.discs.every(function (d) { return d.watched; })) {
+      b.appendChild(element("span", "seen", S.t(c.discs.every(function (d) { return d.kind === "cd"; }) ? "cat.listened" : "cat.watched")));
+    }
     var text = element("span", "coll-text");
     text.appendChild(element("span", "coll-name", c.name));
     text.appendChild(element("span", "coll-sub", textOf(c)));
@@ -100,8 +104,8 @@
     return b;
   }
 
-  // again: the disc whose card had the focus, when coming back to the page.
-  function show(key, back, again) {
+  // again: the disc whose card had the focus, when coming back to the page; top: how far down the page was.
+  function show(key, back, again, top) {
     var c = of(S.catalog.discs()).filter(function (x) { return x.key === key; })[0];
     if (!c) { back(); return; }
     onBack = back;
@@ -115,12 +119,14 @@
     grid.innerHTML = "";
     c.discs.forEach(function (d) {
       var number = [d.season ? "S" + d.season : "", d.disc ? "D" + d.disc : ""].join(" ").trim();
-      var under = [d.year ? String(d.year) : "", number, d.watched ? S.t(d.kind === "cd" ? "cat.listened" : "cat.watched") : ""];
+      var under = [d.year ? String(d.year) : "", number];  // watched, in progress: on the cover
       grid.appendChild(S.person.card(d, under.filter(function (x) { return x; }).join(" \u00b7 "), function () {
-        S.discPage.openFrom(d, function () { show(key, back, d.id); });
+        var at = S.$("cp-scroll").scrollTop;
+        S.discPage.openFrom(d, function () { show(key, back, d.id, at); });
       }));
     });
     var target = again && grid.querySelector('[data-id="' + String(again).replace(/["\\]/g, "\\$&") + '"]');
+    if (target) S.$("cp-scroll").scrollTop = top;
     S.focus.setScope(S.$("collection"), target || grid.firstChild);
   }
 
