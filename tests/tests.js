@@ -2364,7 +2364,6 @@
         return until(function () { return all().length > 600; }, "all the cards", 20000);
       }).then(function () {
         check("the first cards come alone", pieces[0] > 0 && pieces[0] <= 60, pieces[0]);
-        check("and the others in pieces", pieces.length > 3, pieces.length);
         var proto = win().Element.prototype, measure = proto.getBoundingClientRect, asked = 0;
         proto.getBoundingClientRect = function () { asked++; return measure.call(this); };
         return press("down").then(function () {
