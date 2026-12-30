@@ -1272,7 +1272,9 @@
       return toCatalog().then(function () { return openDisc(DVD_PLAIN); }).then(function () {
         return press("back");
       }).then(function () {
-        S().focus.focus(doc().querySelector('[data-act="leave"]'));
+        check("the bar stops the disc this TV opened", !$("btn-stop").hidden && $("btn-leave").hidden && $("btn-stop").getAttribute("aria-label") === "Stop playback",
+          $("btn-stop").getAttribute("aria-label"));
+        S().focus.focus($("btn-stop"));
         return press("enter");
       }).then(function () {
         return backOnPage();
@@ -2210,6 +2212,7 @@
       }).then(function () {
         return until(function () { return S().player.isOpen() && !shown("loading"); }, "the joined session");
       }).then(function () { return sleep(300); }).then(actions).then(function (log) {
+        check("a joined session is left, not stopped", $("btn-stop").hidden && !$("btn-leave").hidden && $("btn-leave").getAttribute("aria-label") === "Back to the library");
         check("joining neither opens nor starts the disc", !hasAction(log, "play") && !hasAction(log, "start") && !hasAction(log, "resume_apply"), log);
         return post("/_mock/say", { text: "Oi, Ana!" });
       }).then(function () {

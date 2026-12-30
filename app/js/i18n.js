@@ -221,7 +221,8 @@
       "dp.kind.large": "large",
 
       // Player
-      "pl.backToLibrary": "Close the disc",
+      "pl.stop": "Stop playback",
+      "pl.backToLibrary": "Back to the library",
       "pl.play": "Play",
       "pl.pause": "Pause",
       "pl.previous": "Previous",
@@ -528,7 +529,8 @@
       "dp.kind.children": "infantil",
       "dp.kind.large": "grande",
 
-      "pl.backToLibrary": "Fechar o disco",
+      "pl.stop": "Parar a reprodução",
+      "pl.backToLibrary": "Voltar à biblioteca",
       "pl.play": "Reproduzir",
       "pl.pause": "Pausar",
       "pl.previous": "Anterior",

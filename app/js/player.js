@@ -665,7 +665,7 @@
     session.failed = true;
     clearInterval(session.poll);
     clearTimeout(session.readyTimer);
-    var buttons = [{ label: S.t("pl.backToLibrary"), action: function () { leave(); } }];
+    var buttons = [{ label: S.t(session.joined ? "pl.backToLibrary" : "pl.stop"), action: function () { leave(); } }];
     if (retry) buttons.unshift({ label: S.t("tryAgain"), action: retry });
     S.dialog.show({ title: title, text: text, buttons: buttons, onBack: function () { leave(); } });
   }
@@ -1010,6 +1010,8 @@
       audible: null, barOpen: false, pop: null, joined: !!joinId, group: null, groupLast: null, groupBusy: false, statusBusy: false, panel: false
     };
     document.body.classList.toggle("cd-mode", session.kind === "cd");
+    S$("btn-stop").hidden = session.joined;  // leaving stops the disc, except one joined: it plays on for the others
+    S$("btn-leave").hidden = !session.joined;
     S$("splash-art").removeAttribute("src");  // the last disc's cover does not show meanwhile
     S$("loading").classList.remove("has-art");
     fillSplash(disc, start && start.mix ? { name: start.name } : null);
