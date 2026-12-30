@@ -354,6 +354,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #progress { height: 12px; margin-top: 16px; background: rgba(255, 255, 255, .22); border-radius: 6px; overflow: hidden; outline: none; }
 #progress:focus { box-shadow: 0 0 0 4px #0c0f13, 0 0 0 8px #ffc83d; }
 #progress-fill { width: 0; height: 100%; background: #ffc83d; }
+#bar.locked #progress, #bar.locked [data-act]:not([data-act="leave"]):not([data-act="together"]):not([data-act="lyrics"]), #cd-tracks.locked li { opacity: .35; }
 #bar-times { display: flex; justify-content: space-between; margin: 8px 0 22px; font-size: 26px; }
 #bar-buttons .btn.icon { width: 84px; height: 84px; padding: 0; }
 #bar-buttons .btn.icon svg { display: block; width: 46px; height: 46px; margin: 0 auto; fill: currentColor; }

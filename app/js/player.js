@@ -13,7 +13,7 @@
 (function (S) {
   "use strict";
 
-  var config = { bdOpeningMs: 60000, readyTimeoutMs: 25000, barHideMs: 6000, pollMs: 1000, groupMs: 2000, osdMs: 2500, idleGraceMs: 5000, startRetries: 20, soundCheckMs: 2000, scrubCommitMs: 600, navWindowMs: 5000 };
+  var config = { bdOpeningMs: 60000, readyTimeoutMs: 25000, barHideMs: 6000, pollMs: 1000, groupMs: 1000, osdMs: 2500, idleGraceMs: 5000, startRetries: 20, soundCheckMs: 2000, scrubCommitMs: 600, navWindowMs: 5000 };
   var ARROWS = { left: 1, right: 1, up: 1, down: 1 };
   // The color keys send these reactions of the server's list: ❤️ 😂 👏 🔥
   var COLORS = { red: 0, green: 1, yellow: 4, blue: 5 };
@@ -48,6 +48,12 @@
       throw err;
     });
   }
+  // Whether the TV does not control the session (watching together), so its buttons are off; refused() says it.
+  function locked() { return !!(session && session.group && !session.group.can_control); }
+  function refused() {
+    if (locked()) osd(S.t("err.not_in_control"));
+    return locked();
+  }
   function fire(action, value) { cmd(action, value).catch(function () { /* already shown */ }); }
 
   // Up, Down and OK open the bar during a film, but a disc's menu needs them. On real discs a menu reports title 0
@@ -76,11 +82,13 @@
   // Return: the Root menu of the part of the disc that is playing, where the disc's author sends the Menu key of
   // a DVD remote, often the menu the film or extra was started from.
   function sendReturn() {
+    if (refused()) return;
     session.lastNav = Date.now();  // the menu it opens needs Up and Down
     fire("return");
     osd(S.t("pl.return"));
   }
   function sendNav(value) {
+    if (refused()) return;
     session.lastNav = Date.now();
     fire("nav", value);
   }
@@ -90,7 +98,7 @@
   function skipNow() {
     var st = session.status;
     if (!st || !st.skip || session.kind === "cd" || inMenu()) return "";
-    if (session.group && !session.group.can_control) return "";
+    if (locked()) return "";
     var t = st.time || 0, intro = st.skip.intro, credits = st.skip.credits;
     if (intro && t >= intro[0] && t < intro[1] - 2) return "intro";
     if (credits && t >= credits && (!st.length || t < st.length - 2)) return "credits";
@@ -143,6 +151,7 @@
     S.focus.setScope(S$("bar"), session.popButton);
   }
   function openPop(button, title, items, action) {
+    if (refused()) return;
     if (!items || !items.length) { osd(S.t("pl.noneOnDisc", { what: title })); return; }
     var list = S$("pop-list");
     list.innerHTML = "";
@@ -169,6 +178,7 @@
 
   // ---------------------------------------------------------------- the actions
   function seekBy(seconds) {
+    if (refused()) return;
     var st = session.status;
     if (!st || !st.length) { osd(S.t("pl.notHere")); return; }
     var target = Math.max(0, Math.min(st.length, (st.time || 0) + seconds));
@@ -181,6 +191,7 @@
   // The progress line: each press moves a preview, and the jump happens when the presses stop. Holding the
   // key moves faster, because a film is too long to cross in steps of 10 seconds.
   function scrub(direction) {
+    if (refused()) return;
     var st = session.status;
     if (!st || !st.length) { osd(S.t("pl.notHere")); return; }
     var now = Date.now();
@@ -205,6 +216,7 @@
     fire("seek", target);
   }
   function toggle() {
+    if (refused()) return;
     var playing = session.status && session.status.state === "playing";
     if (session.status) session.status.state = playing ? "paused" : "playing";
     renderStatus();
@@ -218,6 +230,7 @@
   }
   // The previous or next item of the playlist playing.
   function queueStep(direction) {
+    if (refused()) return;
     var q = session.status && session.status.playlist;
     if (!q) return;
     var to = q.index + direction;
@@ -227,6 +240,7 @@
   }
 
   function step(direction) {
+    if (refused()) return;
     // a mix plays one track of each CD: the next one is the mix's, not the CD's
     var q = session.status && session.status.playlist;
     if (q && q.mix) { queueStep(direction); return; }
@@ -243,7 +257,7 @@
     commit: commitScrub,
     audio: function (button) { openPop(button, S.t("pl.audio"), session.status && session.status.audio, "audio"); },
     subs: function (button) { openPop(button, S.t("pl.subtitles"), session.status && session.status.subtitles, "subtitle"); },
-    menu: function () { fire("menu"); closeBar(); },
+    menu: function () { if (refused()) return; fire("menu"); closeBar(); },
     together: function (button) { openTogether(button); },
     qprev: function () { queueStep(-1); },
     qnext: function () { queueStep(1); },
@@ -253,7 +267,7 @@
       if (session.status) renderTracks(session.status, true);
     },
     // the menu of the part that is playing, as the Menu key of a DVD remote: often the one it was started from
-    back: function () { closeBar(); sendReturn(); },
+    back: function () { if (refused()) return; closeBar(); sendReturn(); },
     leave: function () { leave(); }
   };
 
@@ -286,10 +300,21 @@
       current.group = g;
       // the color keys only send reactions while watching together is on
       if (!was || was.together !== g.together) renderLegend(g.together ? g.reactions || [] : []);
+      renderLocked();
       if (current.panel) renderTogether();
       current.groupLast = g.last;  // a group that starts over (another disc) keeps its ids going
       if (!first) (g.messages || []).forEach(showMessage);
     }, function () { current.groupBusy = false; });
+  }
+
+  // The buttons that act on the disc, off while the TV does not control the session.
+  function renderLocked() {
+    var off = locked();
+    S$("bar").classList.toggle("locked", off);
+    S$("cd-tracks").classList.toggle("locked", off);
+    if (!off) return;
+    closePop();
+    if (session.scrub) { clearTimeout(session.scrubTimer); session.scrub = null; renderStatus(); }
   }
 
   function showMessage(m) {
@@ -427,6 +452,8 @@
 
   function renderTogether() {
     var g = session.group, body = S$("together-body");
+    // whoever opened the session decides who controls it (a server before 0.9.5: whoever controls it)
+    var decides = g.can_set_control === undefined ? g.can_control : g.can_set_control;
     var active = document.activeElement, keep = active && body.contains(active) ? active.getAttribute("data-key") : null;
     body.innerHTML = "";
     if (!g.together) {
@@ -459,7 +486,7 @@
       var everyone = g.control.everyone;
       var list = document.createElement("div");
       list.className = "people";
-      if (g.can_control) {
+      if (decides) {
         list.appendChild(choice("everyone", S.t("tg.everyone") + ": " + S.t(everyone ? "tg.yes" : "tg.no"), function () {
           changed(S.api.setControl(!everyone, g.control.users.map(function (u) { return u.id; })));
         }));
@@ -467,7 +494,7 @@
       people(g).forEach(function (p) {
         var controls = everyone || p.id === openerId || g.control.users.some(function (u) { return u.id === p.id; });
         if (p.id === openerId) { list.appendChild(line("member", p.name + " · " + S.t("tg.host"))); return; }
-        if (g.can_control && !everyone) {
+        if (decides && !everyone) {
           list.appendChild(choice("user-" + p.id, p.name + " · " + S.t("tg.controls") + ": " + S.t(controls ? "tg.yes" : "tg.no"), function () {
             var ids = g.control.users.map(function (u) { return u.id; }).filter(function (id) { return id !== p.id; });
             if (!controls) ids.push(p.id);
@@ -645,6 +672,7 @@
         li.appendChild(span);
       });
       li.addEventListener("click", function () {
+        if (refused()) return;
         fire("track", i);
         osd(S.t("pl.track", { n: t.n }));
       });
@@ -1066,7 +1094,7 @@
     if (!session.barOpen) {
       var part = name === "enter" ? skipNow() : "";
       if (part) skipPart(part);
-      else if (name === "info" || (name === "back" && (inMenu() || noMenus()))) openBar();
+      else if (name === "info" || (name === "back" && (inMenu() || noMenus() || locked()))) openBar();
       else if (name === "back") sendReturn();
       else if (name === "left" || name === "right") sendNav(name);
       else if (name === "up" || name === "down" || name === "enter") {
