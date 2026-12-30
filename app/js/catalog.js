@@ -241,6 +241,7 @@
     try { localStorage.setItem(TAB_KEY, key); } catch (e) { /* lasts until the app closes */ }
     openKey = null;
     lastId = null;
+    leftAt = null;
     tabJustChosen = true;
     S.$("catalog-scroll").scrollTop = 0;
     render();
@@ -275,6 +276,16 @@
     return parts.length ? " · " + parts.join(" ") : "";
   }
 
+  // What a disc's cover says over it, on every page: watched (or listened to), and how far it was watched.
+  S.marks = function (cover, disc) {
+    if (disc.watched) cover.appendChild(element("span", "seen", S.t(disc.kind === "cd" ? "cat.listened" : "cat.watched")));
+    if (disc.resume && disc.resume.pct) {
+      var bar = element("span", "bar-resume");
+      bar.style.width = Math.min(100, disc.resume.pct) + "%";
+      cover.appendChild(bar);
+    }
+  };
+
   // onPick: what a press does, instead of opening the disc's page.
   function buildCard(disc, playing, onPick) {
     var card = element("button", "card " + disc.kind);
@@ -292,12 +303,7 @@
     if (disc.cover_fill) img.className = "fill";  // cropped to fill the space, as set in the editor
     cover.appendChild(img);
     cover.appendChild(element("span", "tag", disc.kind === "cd" ? "CD" : disc.format === "bluray" ? "Blu-ray" : "DVD"));
-    if (disc.watched) cover.appendChild(element("span", "seen", S.t(disc.kind === "cd" ? "cat.listened" : "cat.watched")));
-    if (disc.resume && disc.resume.pct) {
-      var bar = element("span", "bar-resume");
-      bar.style.width = Math.min(100, disc.resume.pct) + "%";
-      cover.appendChild(bar);
-    }
+    S.marks(cover, disc);
     card.appendChild(cover);
     card.appendChild(element("span", "card-title", disc.title + discNumbers(disc)));
     var note = disc.id === playing ? S.t("cat.nowOpen") : disc.resume ? S.t("cat.continueAt", { time: S.formatTime(disc.resume.time) }) : "";
@@ -470,7 +476,7 @@
     row.setAttribute("data-hscroll", "");
     shown.forEach(function (c) {
       var card = S.collection.card(c, function () { lastId = "collection:" + c.key; onCollection(c.key); });
-      card.addEventListener("focus", function () { lastId = "collection:" + c.key; });
+      card.addEventListener("focus", function () { lastId = "collection:" + c.key; lastSection = null; });
       row.appendChild(card);
     });
     list.appendChild(row);
@@ -774,12 +780,70 @@
     return inSeason ? list.querySelector(selector("data-group", inSeason.key)) : card;
   }
 
+  // The name of a card, the same when the list is drawn again; "" for a disc of Watching now.
+  function nameOfCard(card) { return card.getAttribute("data-id") || card.getAttribute("data-group") || ""; }
+
+  // The cards after the last one chosen, then the ones before it, the nearest first: when it is gone (its disc was
+  // watched to its end, and those are hidden), the focus goes to the first of them still there, not to the top.
+  function neighbours(list) {
+    var card = lastCard(list), all = Array.prototype.slice.call(list.querySelectorAll(".card, .coll")), at = all.indexOf(card);
+    if (at < 0) return [];
+    return all.slice(at + 1).concat(all.slice(0, at).reverse()).map(function (c) {
+      return { name: nameOfCard(c), section: c.parentNode.getAttribute("data-section") };
+    });
+  }
+
+  // The first of the neighbours still in its row (a disc can be in two), only in the row given if any.
+  function firstOf(list, names, section) {
+    for (var i = 0; i < names.length; i++) {
+      var n = names[i];
+      if (!n.name || (section && n.section !== section)) continue;
+      var row = n.section ? list.querySelector(".grid" + selector("data-section", n.section)) : list;
+      var card = row && (row.querySelector(selector("data-id", n.name)) || row.querySelector(selector("data-group", n.name)));
+      if (card) return card;
+    }
+    return null;
+  }
+
+  // A disc watched for a while leaves the DVDs for Continue, at the top: the focus stays where the viewer was.
+  function movedUp(card) {
+    var row = card && card.parentNode.getAttribute("data-section");
+    var disc = card && S.catalog.disc(lastId);
+    return !!(disc && disc.resume && lastSection && row && row !== lastSection);
+  }
+
+  // Back goes from the cards, however far down, to the bar above them, on the tab shown; Down returns to the card.
+  var leftAt = null;  // { card, top }: where the cards were left for the bar
+
+  function onTheBar() { return S.$("catalog-head").contains(document.activeElement); }
+
+  function toTheBar() {
+    var box = S.$("catalog-scroll"), active = document.activeElement;
+    var tab = S.$("catalog-tabs").querySelector(".tab.on") || S.$("catalog-head").querySelector("[data-focusable]");
+    leftAt = { card: active, top: box.scrollTop };
+    box.scrollTop = 0;
+    S.focus.focus(tab);
+    if (!onTheBar()) S.tv.exit();  // nothing there takes the focus: Back is never without an effect
+  }
+
+  // True when the focus went back to the card left for the bar.
+  function backToTheCards() {
+    var left = leftAt, list = S.$("catalog-list");
+    leftAt = null;
+    if (!left || !onTheBar()) return false;
+    var card = S.$("catalog").contains(left.card) ? left.card : lastCard(list);  // the list may have been drawn again
+    if (!card) return false;
+    S.$("catalog-scroll").scrollTop = left.top;
+    S.focus.focus(card);
+    return true;
+  }
+
   // The library, with the open season's discs after its card.
   function render() {
     renderTabs();
     seenLabel();
     var list = S.$("catalog-list"), box = S.$("catalog-scroll");
-    var covers = coversOf(list), top = box.scrollTop;
+    var covers = coversOf(list), top = box.scrollTop, near = neighbours(list);
     var row = list.querySelector(".coll-row"), across = row ? row.scrollLeft : 0;
     list.innerHTML = "";
     stopBuilding();
@@ -798,6 +862,8 @@
     if (lastId || top > 0) { while (toBuild.length) toBuild.shift()(); }
     if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
     var again = lastCard(list);
+    if (!again) again = firstOf(list, near);
+    else if (movedUp(again)) again = firstOf(list, near, lastSection) || again;
     if (!data.discs.length && !list.querySelector(".empty")) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
@@ -926,10 +992,12 @@
     showsSeen: function () { return showSeen; },
     handleKey: function (name) {
       if (name === "back") {
-        if (openKey) closeSeason();
-        else S.tv.exit();
+        if (onTheBar()) S.tv.exit();
+        else if (openKey) closeSeason();
+        else toTheBar();
       } else if (name === "enter") S.focus.activate();
       else if (name === "left" || name === "right" || name === "up" || name === "down") {
+        if (name === "down" && backToTheCards()) return;
         buildAhead();
         S.focus.move(name);
       }

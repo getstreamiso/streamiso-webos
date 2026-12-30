@@ -6,6 +6,7 @@
 
   var opening = 0;     // counts the pages opened, so the answer of one closed meanwhile is dropped
   var shown = null;    // the id of the playlist shown
+  var lastTop = 0;          // how far down the page was when it played
   var lastFrom = -1;   // the item played last, which gets the focus back
   var onPlay = null, onBack = null;
 
@@ -47,6 +48,7 @@
 
   function play(p, from) {
     lastFrom = from;
+    lastTop = S.$("pp-scroll").scrollTop;
     opening++;
     var it = p.items[from];
     onPlay(p, from, discOf(it));
@@ -95,6 +97,7 @@
     });
     if (!items.length) list.appendChild(element("li", "empty", S.t("pls.empty")));
     var target = again >= 0 && list.querySelector('[data-index="' + again + '"][data-focusable]');
+    if (target) S.$("pp-scroll").scrollTop = lastTop;
     S.focus.setScope(S.$("playlist"), target || (first >= 0 ? playButton : null));
   }
 

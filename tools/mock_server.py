@@ -727,6 +727,9 @@ class Handler(BaseHTTPRequestHandler):
                     DISCS.append(dvd(17, "Tales from the Fifth Floor", 2018, ["Comedy"], "The lift inspector arrives.", season=1, disc=3,
                                      libraries=["Everything", "Series"]))
                 self.send_json(200, {"ok": True})
+            elif path == "/_mock/resume":  # the disc was watched for a while
+                find(body["id"])["resume"] = {"time": body["time"], "duration": 6000, "pct": 100 * body["time"] / 6000, "title": 1}
+                self.send_json(200, {"ok": True})
             elif path == "/_mock/genres":
                 for d in DISCS:
                     if d["id"] in body.get("ids", []):

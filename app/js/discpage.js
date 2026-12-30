@@ -19,6 +19,7 @@
   var artUrl = "";          // the picture behind the page
   var named = "";           // the disc whose name the page shows
   var marked = {};          // watched / favorite changed on this page: an answer asked for before still says the old
+  var wanted = null;        // where the page was left ({ key, top }), until its rows come with the answer
   var POLL_MS = 3000;
   var SCROLL_STEP = 360;
 
@@ -161,7 +162,7 @@
       var here = disc;
       stopPolling();
       opening++;
-      S.music.open(by, value, function () { open(here, key); });
+      S.music.open(by, value, wayBack(here, key));
     });
   }
 
@@ -449,7 +450,7 @@
       var key = "album:" + x.id;
       var b = button("tile album", undefined, key, function () {
         var here = disc;
-        S.discPage.openFrom(x, function () { open(here, key); });
+        S.discPage.openFrom(x, wayBack(here, key));
       });
       var still = element("span", "still");
       var img = document.createElement("img");
@@ -546,7 +547,11 @@
       if (mine !== opening) return;
       for (var field in marked) answer[field] = marked[field];
       disc = answer;
-      if (redraw) draw(answer, true);
+      if (redraw) {
+        draw(answer, true);
+        if (wanted) goBackTo(wanted);
+        wanted = null;
+      }
       else fillStills((answer.dvd && answer.dvd.thumbs) || {});
       if (answer.dvd && answer.dvd.thumbs_pending > 0) {
         poll = setTimeout(function () { fetchDetail(id, mine, false); }, POLL_MS);
@@ -565,8 +570,21 @@
     }, function () { /* the page does without it */ });
   }
 
-  // again: the key of what had the focus, when coming back to the page.
-  function open(d, again) {
+  // Puts the page back where it was left, once what had the focus is there.
+  function goBackTo(place) {
+    if (!place.key || !S.$("disc").querySelector('[data-key="' + String(place.key).replace(/["\\]/g, "\\$&") + '"]')) return;
+    S.$("dp-scroll").scrollTop = place.top;
+    refocus(place.key);
+  }
+
+  // What brings another page's viewer back to this one, where it is now.
+  function wayBack(d, key) {
+    var place = { key: key, top: S.$("dp-scroll").scrollTop };
+    return function () { open(d, place); };
+  }
+
+  // place: where the page was, when coming back to it.
+  function open(d, place) {
     stopPolling();
     opening++;
     disc = d;
@@ -574,7 +592,8 @@
     S.show("disc");
     S.$("dp-scroll").scrollTop = 0;
     draw(d, false);
-    if (again) refocus(again);
+    wanted = place || null;
+    if (place) goBackTo(place);
     fetchDetail(d.id, opening, true);
     fetchAlbum(d, opening);
   }
@@ -584,7 +603,7 @@
     var here = disc;
     stopPolling();
     opening++;
-    S.person.open(id, function () { open(here, key); });
+    S.person.open(id, wayBack(here, key));
   }
 
   // After a change (Continue forgotten), or back from the player: the page asked again, the focus on Play.
@@ -641,6 +660,7 @@
     },
     current: function () { return disc; },
     handleKey: function (name) {
+      wanted = null;  // the viewer goes elsewhere: the page stays there
       if (name === "back") { close(); return; }
       if (name === "enter") { S.focus.activate(); return; }
       if (name === "play" || name === "playpause") { if (disc) play(disc, !!disc.resume); return; }
