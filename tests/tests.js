@@ -2336,6 +2336,51 @@
       });
     },
 
+    // A library of 600 more films opens in pieces, and a key costs the same as in a small one. Counted, not timed:
+    // the milliseconds of a test machine say little about a TV.
+    function bigLibrary() {
+      var pieces = [], seen = 0;
+      function all() { return doc().querySelectorAll("#catalog-list .card"); }
+      return post("/_mock/reset").then(function () { return post("/_mock/big-library"); }).then(function () { return loadApp(); }).then(function () {
+        new (win().MutationObserver)(function () {
+          var n = all().length;
+          if (n > seen) pieces.push(n - seen);
+          seen = n;
+        }).observe($("catalog-list"), { childList: true, subtree: true });
+        return until(function () { return doc().querySelector(".card:focus"); }, "first card focused");
+      }).then(function () {
+        // Down at once, with cards still to come: a row at a time, none jumped over
+        var steps = [];
+        function down() {
+          var from = Array.prototype.indexOf.call(all(), active());
+          return press("down").then(function () { steps.push(Array.prototype.indexOf.call(all(), active()) - from); });
+        }
+        var p = Promise.resolve();
+        for (var i = 0; i < 12; i++) p = p.then(down);
+        return p.then(function () {
+          check("down goes a row at a time while the library is built", steps.every(function (n) { return n > 0 && n <= 7; }), steps);
+        });
+      }).then(function () {
+        return until(function () { return all().length > 600; }, "all the cards", 20000);
+      }).then(function () {
+        check("the first cards come alone", pieces[0] > 0 && pieces[0] <= 60, pieces[0]);
+        var proto = win().Element.prototype, measure = proto.getBoundingClientRect, asked = 0;
+        proto.getBoundingClientRect = function () { asked++; return measure.call(this); };
+        return press("down").then(function () {
+          proto.getBoundingClientRect = measure;
+          check("a key measures few things", asked > 0 && asked < 150, asked);
+        });
+      }).then(function () { return loadApp(); }).then(function () {
+        return until(function () { return doc().querySelector(".card:focus") && shown("catalog-letters"); }, "the letters");
+      }).then(function () {
+        // the last letter of the films, which may not be built yet
+        var z = Array.prototype.filter.call(doc().querySelectorAll("#catalog-letters .letter"), function (b) { return b.textContent === "Z"; })[0];
+        z.click();
+        check("a letter goes to its first card, built or not", active().getAttribute("data-letter") === "Z", active().textContent);
+        return post("/_mock/reset");
+      });
+    },
+
     // The language chosen for the user on the server wins over the TV's, once the library has asked for the user.
     function userLanguage() {
       return post("/_mock/reset").then(function () {

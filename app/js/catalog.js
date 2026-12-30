@@ -15,6 +15,9 @@
   var asked = 0;              // counts the times the library was asked for, so an old answer is dropped
   var onOpen = null, onServers = null;
   var onJoin = null;
+  var toBuild = [], built = 0, building = 0;  // the cards still to come (see "a big library, in pieces")
+  var fresh = [];             // the cards built since their covers were last seen to
+  var lettersHere = [];       // the letter of each card of the DVDs and CDs
   var watching = [];  // the server's sessions, for Watching now
   // The "Hide watched" switch, on unless turned off. (It replaced "streamiso.showSeen", which is ignored, so
   // every TV starts with it on.)
@@ -279,7 +282,7 @@
     card.tabIndex = -1;
     card.setAttribute("data-focusable", "");
     card.setAttribute("data-id", disc.id);
-    card.setAttribute("data-letter", letterOf(disc.sort_title || disc.title));
+    card.setAttribute("data-letter", letterOfCard(disc));
 
     var cover = element("span", "cover");
     var img = document.createElement("img");
@@ -308,10 +311,6 @@
   // A season's card: the first disc's cover drawn as a small stack of cases.
   function buildGroup(g, playing) {
     var first = g.discs[0];
-    var lead = g.discs.slice().sort(function (a, b) {
-      var x = (a.sort_title || a.title || "").toLowerCase(), y = (b.sort_title || b.title || "").toLowerCase();
-      return x < y ? -1 : x > y ? 1 : 0;
-    })[0];
     var watched = g.discs.every(function (d) { return d.watched; });
     var resumed = null, open = false;
     g.discs.forEach(function (d) {
@@ -324,7 +323,7 @@
     card.tabIndex = -1;
     card.setAttribute("data-focusable", "");
     card.setAttribute("data-group", g.key);
-    card.setAttribute("data-letter", letterOf(lead.sort_title || lead.title));
+    card.setAttribute("data-letter", letterOfCard(g));
     card.setAttribute("aria-expanded", g.key === openKey ? "true" : "false");
 
     var cover = element("span", "cover");
@@ -378,27 +377,83 @@
     list.appendChild(grid);
   }
 
+  // ---------------------------------------------------------------- a big library, in pieces
+  // A TV takes more than a second to make the cards of a big library, and answers no key meanwhile. So the first ones,
+  // more than a screen of them, are made at once, and the others a few at a time, in order, between one key and the next.
+  var AT_ONCE = 42, PIECE = 7, PIECE_MS = 8;
+
+  function inTurn(step) {
+    if (toBuild.length || built >= AT_ONCE) toBuild.push(step);
+    else step();
+  }
+
+  function stopBuilding() {
+    clearTimeout(building);
+    toBuild = [];
+    fresh = [];
+    built = 0;
+  }
+
+  // Makes the cards still to come while more() says so, and sees to their covers.
+  function build(more) {
+    while (toBuild.length && more()) toBuild.shift()();
+    fresh.forEach(function (card) {
+      var img = card.querySelector("img[data-src]");
+      if (img && !img.getAttribute("src")) observer.observe(img);
+    });
+    fresh = [];
+  }
+
+  function buildOn() {
+    building = setTimeout(function () {
+      var until = Date.now() + PIECE_MS;
+      build(function () { return Date.now() < until; });
+      if (toBuild.length) buildOn();
+    }, 16);
+  }
+
+  // Before the focus moves: there must be cards after the one it is on, or it would jump over the ones to come.
+  function buildAhead() {
+    if (!toBuild.length) return;
+    var cards = S.$("catalog-list").getElementsByClassName("card"), active = document.activeElement;
+    build(function () {
+      for (var i = cards.length - 1; i >= 0 && i >= cards.length - 3 * PIECE; i--) if (cards[i] === active) return true;
+      return false;
+    });
+  }
+
   function addSection(list, title, items, playing, kind) {
     if (!items.length) return;
-    list.appendChild(element("div", "section-title", title));
     var grid = element("div", kind ? "grid kind" : "grid");
     grid.setAttribute("data-section", title);
     // the row a card was chosen in: a disc can be in two (a genre's and the DVDs'), the focus comes back to that one
     grid.addEventListener("focus", function () { lastSection = title; }, true);
-    items.forEach(function (item) {
-      if (!item.discs) { grid.appendChild(buildCard(item, playing)); return; }
-      grid.appendChild(buildGroup(item, playing));
+    if (kind) lettersHere = lettersHere.concat(items.map(letterOfCard));
+    function add(card) {
+      grid.appendChild(card);
+      fresh.push(card);
+      built++;
+    }
+    function addItem(item) {
+      if (!item.discs) { add(buildCard(item, playing)); return; }
+      add(buildGroup(item, playing));
       // an open season: its discs follow its card, coming out of it one after another
       if (item.key === openKey) {
         seasonDiscs(item.key).forEach(function (d, i) {
           var card = buildCard(d, playing);
           card.className += " in-group";
           card.style.animationDelay = (i * 60) + "ms";
-          grid.appendChild(card);
+          add(card);
         });
       }
+    }
+    inTurn(function () {
+      list.appendChild(element("div", "section-title", title));
+      list.appendChild(grid);
     });
-    list.appendChild(grid);
+    for (var i = 0; i < items.length; i += PIECE) {
+      inTurn(function (some) { some.forEach(addItem); }.bind(null, items.slice(i, i + PIECE)));
+    }
   }
 
   // ---------------------------------------------------------------- collections
@@ -492,18 +547,23 @@
     return c >= "A" && c <= "Z" ? c : "#";
   }
 
+  // The letter of a card: its disc's, or the first in order of a season's discs.
+  function letterOfCard(item) {
+    var lead = !item.discs ? item : item.discs.slice().sort(function (a, b) {
+      var x = (a.sort_title || a.title || "").toLowerCase(), y = (b.sort_title || b.title || "").toLowerCase();
+      return x < y ? -1 : x > y ? 1 : 0;
+    })[0];
+    return letterOf(lead.sort_title || lead.title);
+  }
+
   // The letters beside the cards: the ones with a card in the DVDs and CDs can be chosen, the others are dimmed.
-  function renderLetters(list) {
+  function renderLetters() {
     var nav = S.$("catalog-letters");
     nav.innerHTML = "";
-    var cards = list.querySelectorAll(".grid.kind .card[data-letter]:not(.in-group)");
-    nav.hidden = cards.length < LETTERS_MIN;
+    nav.hidden = lettersHere.length < LETTERS_MIN;
     if (nav.hidden) return;
     var first = {};
-    for (var i = 0; i < cards.length; i++) {
-      var l = cards[i].getAttribute("data-letter");
-      if (!first[l]) first[l] = cards[i];
-    }
+    lettersHere.forEach(function (l) { first[l] = true; });
     LETTERS.forEach(function (l) {
       var b = element("button", first[l] ? "letter" : "letter off", l);
       b.type = "button";
@@ -519,7 +579,9 @@
 
   // The first card of the DVDs and CDs under a letter gets the focus (and comes into view).
   function jumpTo(l) {
-    var card = S.$("catalog-list").querySelector(".grid.kind .card" + selector("data-letter", l) + ":not(.in-group)");
+    var list = S.$("catalog-list"), which = ".grid.kind .card" + selector("data-letter", l) + ":not(.in-group)";
+    build(function () { return !list.querySelector(which); });
+    var card = list.querySelector(which);
     if (card) S.focus.focus(card);
   }
 
@@ -589,7 +651,7 @@
       });
     }
     box.addEventListener("scroll", later);
-    observer = { disconnect: function () { over = true; box.removeEventListener("scroll", later); } };
+    observer = { observe: function (img) { pending.push(img); if (!toBuild.length) later(); }, disconnect: function () { over = true; box.removeEventListener("scroll", later); } };
     check();
   }
 
@@ -720,6 +782,8 @@
     var covers = coversOf(list), top = box.scrollTop;
     var row = list.querySelector(".coll-row"), across = row ? row.scrollLeft : 0;
     list.innerHTML = "";
+    stopBuilding();
+    lettersHere = [];
     var playlistsTab = activeTab() === PLAYLISTS;
     if (!playlistsTab) tabJustChosen = false;
     S.$("catalog-seen").hidden = playlistsTab;
@@ -730,18 +794,22 @@
       return;
     }
     renderLibrary(list);
+    // back to a card, or to a place further down: all of it at once, as it was
+    if (lastId || top > 0) { while (toBuild.length) toBuild.shift()(); }
     if (openKey && !list.querySelector(selector("data-group", openKey))) openKey = null;  // its card is gone
     var again = lastCard(list);
     if (!data.discs.length && !list.querySelector(".empty")) {
       list.appendChild(element("div", "empty", S.t("cat.empty")));
     }
-    renderLetters(list);
+    renderLetters();
     putCovers(list, covers);
     // where it was, before the focus moves it as needed
     row = list.querySelector(".coll-row");
     if (row) row.scrollLeft = across;
     box.scrollTop = top;
     loadCovers(list);
+    fresh = [];
+    if (toBuild.length) buildOn();
     S.focus.setScope(S.$("catalog"), again || list.querySelector(".coll, .card") || S.$("catalog-tabs").querySelector(".tab.on") ||
       S.$("catalog-seen"));
   }
@@ -824,6 +892,7 @@
       var mine = drawn.indexOf(JSON.stringify([whose()]).slice(0, -1) + ",") === 0;
       if (!mine) {  // another server's or user's: its discs would not open
         drawn = "";
+        stopBuilding();
         S.$("catalog-list").innerHTML = "";
         S.$("catalog-tabs").innerHTML = "";
         S.$("catalog-letters").hidden = true;
@@ -860,7 +929,10 @@
         if (openKey) closeSeason();
         else S.tv.exit();
       } else if (name === "enter") S.focus.activate();
-      else if (name === "left" || name === "right" || name === "up" || name === "down") S.focus.move(name);
+      else if (name === "left" || name === "right" || name === "up" || name === "down") {
+        buildAhead();
+        S.focus.move(name);
+      }
     }
   };
 })(window.Streamiso);

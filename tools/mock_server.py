@@ -715,6 +715,12 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/_mock/reset":
                 reset()
                 self.send_json(200, {"ok": True})
+            elif path == "/_mock/big-library":  # films enough for a TV to feel them, until the next reset
+                for i in range(600):
+                    title = "%s%s film" % (chr(65 + i * 26 // 600), chr(97 + i % 26))
+                    DISCS.append(dict(DISCS[1], id="e%011d" % i, title=title, sort_title=title, rel="film-%d.iso" % i, label="",
+                                      resume=None, watched=False, favorite=False, season=None, disc=None, collection=None, tmdb_series=None))
+                self.send_json(200, {"ok": True})
             elif path == "/_mock/add-season-disc":
                 # a third disc of season 1, until the next reset
                 if not find("d00000000017"):
