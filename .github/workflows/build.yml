@@ -84,4 +84,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.ipk --title "StreamISO for LG TV $GITHUB_REF_NAME" --generate-notes --prerelease
+        # the release is there when its draft was published; a tag pushed by hand has none yet
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "StreamISO for LG TV $GITHUB_REF_NAME" --generate-notes --prerelease
+          gh release upload "$GITHUB_REF_NAME" dist/*.ipk --clobber
