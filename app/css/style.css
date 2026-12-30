@@ -358,6 +358,7 @@ h2 { margin: 0 0 12px; font-size: 40px; font-weight: 600; }
 #bar-buttons .btn.icon { width: 84px; height: 84px; padding: 0; }
 #bar-buttons .btn.icon svg { display: block; width: 46px; height: 46px; margin: 0 auto; fill: currentColor; }
 #bar-buttons .btn.icon.big { width: 100px; }
+#bar-buttons .btn.stop:not(:focus) { color: #ff8a80; background: rgba(255, 138, 128, .16); }
 #bar-buttons .btn.icon.big svg { width: 58px; height: 58px; }
 #bar-buttons .btn.labeled { display: flex; align-items: center; height: 84px; padding: 0 28px; font-size: 28px; }
 #bar-buttons .btn.labeled svg { width: 42px; height: 42px; margin-right: 12px; fill: currentColor; }
